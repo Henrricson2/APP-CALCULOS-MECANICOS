@@ -1,5 +1,15 @@
 # Cambios
 
+## Versión 3.1 (2026-12-01)
+
+- **Perfil desde las curvas de nivel de la topografía** (Estructuras y mapa → 🗺 Curvas de nivel (SHP)): se carga el
+  shapefile (.shp + .dbf + .prj, o un .zip con ellos), la app cruza el eje de la línea con cada curva y arma el perfil
+  del terreno; la cota Z de cada estructura se interpola entre las curvas vecinas. Lee el sistema de coordenadas del
+  .prj (Origen Nacional, Gauss-Krüger, UTM, geográficas) y el campo de la cota (COTA, ELEV, CONTOUR… o la Z de una
+  polilínea 3D). Funciona en PC, celular y tableta, sin internet.
+- «Obtener del mapa» ya no reemplaza un perfil de topografía (curvas de nivel o pegado) a menos que se marque
+  «Reemplazar también las cotas de topografía o escritas a mano».
+
 ## Versión 3.0 (2026-12-01)
 
 Se numera 3.0 para seguir después de la 2.9.0 (la 1.0 de octubre era esta misma línea de trabajo).

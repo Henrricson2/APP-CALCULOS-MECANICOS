@@ -1,4 +1,4 @@
-# App de Cálculos Mecánicos – Líneas de Media Tensión (versión 3.0)
+# App de Cálculos Mecánicos – Líneas de Media Tensión (versión 3.1)
 
 Notas de la versión: [CAMBIOS.md](CAMBIOS.md).
 
@@ -40,6 +40,11 @@ Un solo motor Python (`calculos_mecanicos/`) para todas las plataformas:
   (el poste queda sobre el terreno) y el perfil entre estructuras; luego calcula y abre el perfil. Las
   cotas quedan marcadas «estimada»; las de topografía o escritas a mano se conservan. Avisa si se mueven
   estructuras después de obtenerlo.
+- **Perfil desde las curvas de nivel de la topografía** (botón *🗺 Curvas de nivel (SHP)*): cargue el shapefile
+  de curvas (.shp + .dbf + .prj, o un .zip). La app cruza el eje de la línea con cada curva (cada cruce es un
+  punto del perfil) e interpola la cota Z de cada estructura entre las curvas vecinas. Elija el campo de la
+  cota y verifique el sistema de coordenadas (se lee del .prj). Si las curvas están en DWG, expórtelas a SHP
+  desde Civil 3D (MAPEXPORT) o QGIS. «Obtener del mapa» no reemplaza este perfil a menos que se pida.
 - **Postes y templetes**: cada estructura lleva su poste (altura, carga de rotura, peso; catálogo
   referencial editable) y, solo donde se necesiten, sus templetes (cantidad, cable ASTM A475, distancia al
   anclaje, altura). La **altura de amarre sale de la altura del poste** (L − (0.10·L + 0.60) − 0.20 m).

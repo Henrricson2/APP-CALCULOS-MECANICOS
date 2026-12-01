@@ -3,7 +3,8 @@
 import { obtenerCotas, FUENTES, muestrasRecorrido, vincenty } from './elevacion.js?v=3';
 import { PlantaSVG, PlantaGoogle, PlantaLeaflet, cargarGoogle, cargarLeaflet } from './mapa.js?v=15';
 import { cargarCatalogo, abrirSelector } from './estructuras-eh.js?v=6';
-import { rpcLigero } from './geo-ligero.js?v=1';
+import { rpcLigero } from './geo-ligero.js?v=2';
+import { analizar as analizarCurvas, perfilDesdeCurvas, sistemasCurvas } from './curvas.js?v=1';
 
 export function instalarGeo(C) {
   const { S, $, $$, h, nf, num, toast, modal, cargando } = C;
@@ -398,7 +399,8 @@ export function instalarGeo(C) {
             <span class="small muted" id="dm-resumen"></span><button class="btn btn-small btn-peligro" id="dm-borrar-todo" title="Eliminar todas las estructuras de este proyecto (antes se guarda una versión para poder recuperarlas)" ${S.apoyos.length ? '' : 'disabled'}>🗑 Eliminar todas</button></div>
             <div id="dm-tabla"></div></div>
           <div class="card" style="margin-top:12px"><div class="section-head"><h3>Perfil del terreno <span class="badge" id="dm-nter">${S.terreno.length} puntos</span></h3>
-            <div class="actions"><button class="btn btn-small btn-primary" id="dm-perfil2">⛰ Obtener del mapa</button><button class="btn btn-small btn-soft" id="btn-pegar-terreno">⎘ Pegar topografía</button></div></div>
+            <div class="actions"><button class="btn btn-small btn-primary" id="dm-perfil2">⛰ Obtener del mapa</button><button class="btn btn-small btn-soft" id="dm-curvas" title="Curvas de nivel de la topografía en shapefile (.shp + .dbf + .prj, o un .zip con ellos)">🗺 Curvas de nivel (SHP)</button><button class="btn btn-small btn-soft" id="btn-pegar-terreno">⎘ Pegar topografía</button></div>
+            <input type="file" id="f-curvas" accept=".shp,.dbf,.prj,.zip,.cpg,.shx" multiple hidden></div>
             <p class="muted small" style="margin:0" id="dm-ter-info"></p></div>
         </div>
         <div class="dm-der">
@@ -486,8 +488,9 @@ export function instalarGeo(C) {
     const nt = $('#dm-nter'); if (nt) nt.textContent = `${S.terreno.length} puntos`;
     const info = $('#dm-ter-info');
     if (info) info.innerHTML = S.terreno.length
-      ? (ter ? `Fuente: <b>${h(FUENTES[ter.fuente] || ter.fuente)}</b> · ${h((ter.fecha || '').replace('T', ' ').slice(0, 16))} · un punto cada ${nf(ter.paso, 1)} m. Las cotas son estimadas: reemplácelas por topografía para planos definitivos.` : 'Perfil de topografía pegado manualmente.')
-      : 'Sin perfil del terreno: se supondrá terreno recto entre las cotas de las estructuras. Use <b>⛰ Obtener del mapa</b> para sacarlo de las coordenadas.';
+      ? (ter?.topografia ? `Fuente: <b>${h(ter.fuente)}</b> · ${h((ter.fecha || '').replace('T', ' ').slice(0, 16))} · ${ter.cruces} cruces de la línea con las curvas. Topografía del proyecto: «Obtener del mapa» no la reemplaza a menos que lo pida.`
+        : ter ? `Fuente: <b>${h(FUENTES[ter.fuente] || ter.fuente)}</b> · ${h((ter.fecha || '').replace('T', ' ').slice(0, 16))} · un punto cada ${nf(ter.paso, 1)} m. Las cotas son estimadas: reemplácelas por topografía para planos definitivos.` : 'Perfil de topografía pegado manualmente.')
+      : 'Sin perfil del terreno: se supondrá terreno recto entre las cotas de las estructuras. Use <b>⛰ Obtener del mapa</b> para sacarlo de las coordenadas, o cargue las <b>🗺 Curvas de nivel</b> de su topografía.';
   }
   function pintarTabla() {
     pintarAvisos();
@@ -649,6 +652,69 @@ export function instalarGeo(C) {
       try { await obtenerPerfil(fuente, paso, reemp); } catch (e) { cargando(''); toast(e.message, 'error'); }
     };
   }
+  // ---- perfil desde las curvas de nivel de la topografía (shapefile)
+  async function modalCurvas(files) {
+    const con = S.apoyos.filter((a) => a.lat != null);
+    if (con.length < 2 || con.length !== S.apoyos.length) return toast('Primero registre las estructuras con sus coordenadas (mínimo 2).', 'warn');
+    let capas;
+    try { cargando('Leyendo las curvas de nivel…'); capas = await analizarCurvas(files); cargando(''); }
+    catch (e) { cargando(''); return toast(e.message, 'error'); }
+    const sis = sistemasCurvas();
+    const m = modal('Perfil desde las curvas de nivel', `
+      <p class="small muted">La app cruza el eje de la línea (de estructura a estructura) con cada curva de nivel: cada cruce es un punto del <b>perfil del terreno</b> y la <b>cota Z</b> de cada estructura se interpola entre las curvas vecinas.</p>
+      <div class="form-grid">
+        <label class="field-group full"><span class="field-label">Capa</span><select class="select" id="cv-capa">${capas.map((c, i) => `<option value="${i}">${h(c.nombre)} — ${c.feats.length} curvas</option>`).join('')}</select></label>
+        <label class="field-group"><span class="field-label">Campo con la cota</span><select class="select" id="cv-campo"></select></label>
+        <label class="field-group"><span class="field-label">Sistema de coordenadas del archivo</span><select class="select" id="cv-sis">${sis.map((s) => `<option value="${s.codigo}">${h(s.nombre)}</option>`).join('')}</select><span class="field-help" id="cv-sis-ayuda"></span></label>
+        <label class="field-group full" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cv-reemp" checked> <span class="small">Reemplazar también las cotas Z escritas a mano o importadas</span></label>
+      </div><div id="cv-aviso"></div>`,
+      '<button class="btn" data-x>Cancelar</button><button class="btn btn-primary" data-ok>🗺 Usar las curvas</button>');
+    const pintar = () => {
+      const c = capas[+$('#cv-capa', m.root).value];
+      $('#cv-campo', m.root).innerHTML = (c.conZ ? ['__z'] : []).concat(c.campos).map((k) => `<option value="${h(k)}" ${k === c.campo ? 'selected' : ''}>${k === '__z' ? 'Z de cada vértice (3D)' : h(k)}</option>`).join('') || '<option value="">(el archivo no tiene campos numéricos)</option>';
+      $('#cv-sis', m.root).value = c.sistema;
+      $('#cv-sis-ayuda', m.root).textContent = c.tienePrj ? 'Leído del archivo .prj.' : 'Sin archivo .prj: se dedujo por el rango de las coordenadas; verifíquelo.';
+      $('#cv-aviso', m.root).innerHTML = c.datumViejo ? '<ul class="adv-list"><li class="err">✖ <span>El .prj indica el datum antiguo <b>Bogotá 1975</b>, que difiere de MAGNA-SIRGAS en cientos de metros. Reproyecte las curvas a MAGNA-SIRGAS antes de cargarlas.</span></li></ul>' : '';
+    };
+    $('#cv-capa', m.root).onchange = pintar; pintar();
+    $('[data-x]', m.root).onclick = m.cerrar;
+    $('[data-ok]', m.root).onclick = async () => {
+      const c = capas[+$('#cv-capa', m.root).value], campo = $('#cv-campo', m.root).value, sistema = $('#cv-sis', m.root).value, reemp = $('#cv-reemp', m.root).checked;
+      if (!campo) return toast('Elija el campo que tiene la cota de cada curva.', 'warn');
+      m.cerrar();
+      try { await aplicarCurvas(c, campo, sistema, reemp); } catch (e) { cargando(''); toast(e.message, 'error'); }
+    };
+  }
+  async function aplicarCurvas(capa, campo, sistema, reemplazar) {
+    cargando('Cruzando la línea con las curvas de nivel…');
+    const pts = S.apoyos.map((a) => ({ lat: +a.lat, lon: +a.lon }));
+    let r;
+    try { r = await rpc('perfil_muestras', { puntos: pts, paso_m: 10 }); } catch { r = muestrasRecorrido(pts, 10); }
+    const xs = r.muestras.filter((p) => p.apoyo != null).map((p) => p.x);
+    const res = perfilDesdeCurvas(capa, { sistema, campo }, S.apoyos, xs);
+    cargando('');
+    const conZ = res.zApoyos.filter((z) => z != null).length;
+    if (!res.cruces && !conZ) throw new Error('Las curvas no tocan la línea. Revise el sistema de coordenadas del archivo (o que las curvas cubran el corredor de la línea).');
+    const protegida = (a) => !reemplazar && a.z != null && /manual|archivo/i.test(a.z_fuente || '');
+    let n = 0, prot = 0;
+    cambiar(() => {
+      S.apoyos.forEach((a, i) => {
+        if (res.zApoyos[i] == null) return;
+        if (protegida(a)) { prot++; return; }
+        a.z = +res.zApoyos[i].toFixed(2); a.z_fuente = 'topografía (curvas de nivel)'; n++;
+      });
+      const bases = xs.map((x, i) => (S.apoyos[i].z != null ? { x, cota: +S.apoyos[i].z } : null)).filter(Boolean);
+      S.terreno = res.puntos.filter((p) => bases.every((b) => Math.abs(b.x - p.x) > 0.5)).map((p) => ({ x: +p.x.toFixed(3), cota: +p.cota.toFixed(2) }))
+        .concat(bases).sort((a, b) => a.x - b.x);
+      const ahora = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+      S.meta.terreno = { fuente: `Topografía: curvas de nivel (${capa.nombre})`, topografia: true, fecha: ahora, firma: firmaTrazado(), puntos: S.terreno.length, cruces: res.cruces, campo, sistema };
+    }, 'perfil desde curvas de nivel');
+    const sin = S.apoyos.length - conZ;
+    toast(`Perfil de topografía listo: ${res.cruces} cruces con curvas, ${n} cota(s) Z de estructuras${prot ? `, ${prot} conservadas` : ''}${sin ? `. ${sin} estructura(s) quedan fuera de las curvas: complételas a mano o con «Obtener del mapa».` : '.'}`, sin ? 'warn' : 'success');
+    const listos = S.apoyos.every((a) => a.poste_altura || a.altura != null);
+    if (listos) await C.calcular({ irA: 'perfil' });
+  }
+
   async function obtenerPerfil(fuente, paso, reemplazar) {
     cargando('Preparando los puntos del recorrido…');
     const pts = S.apoyos.map((a) => ({ lat: +a.lat, lon: +a.lon }));
@@ -659,6 +725,7 @@ export function instalarGeo(C) {
     cargando('');
     const etiqueta = usada === 'google' ? 'Google (estimada)' : usada === 'srtm' ? 'SRTM 30 m (estimada)' : usada === 'terreno' ? 'SRTM AWS (estimada)' : 'Copernicus 90 m (estimada)';
     const protegida = (a) => !reemplazar && a.z != null && /topograf|manual|archivo/i.test(a.z_fuente || '');
+    const topoConservada = !reemplazar && S.terreno.length > 0 && (!S.meta.terreno || S.meta.terreno.topografia);
     let n = 0, prot = 0;
     cambiar(() => {
       r.muestras.forEach((p, k) => {
@@ -667,12 +734,14 @@ export function instalarGeo(C) {
         if (protegida(a)) { prot++; return; }
         a.z = cotas[k]; a.z_fuente = etiqueta; n++;
       });
+      if (topoConservada) return; // el perfil de topografía (curvas o pegado) se conserva
       // el terreno pasa por la base de cada estructura (su cota Z final)
       S.terreno = r.muestras.map((p, k) => ({ x: p.x, cota: p.apoyo != null ? S.apoyos[p.apoyo].z : cotas[k] }));
       const ahora = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 19);
       S.meta.terreno = { fuente: usada, fecha: ahora, paso: r.paso_m, firma: firmaTrazado(), puntos: r.muestras.length };
     }, 'perfil del terreno');
-    toast(`Perfil listo: ${r.muestras.length} puntos (${FUENTES[usada]}). ${n} cota(s) Z actualizadas${prot ? `, ${prot} de topografía conservadas${n ? '' : ' (para usar las del mapa marque «Reemplazar también las cotas de topografía o escritas a mano»)'}` : ''}.`, 'success');
+    toast(topoConservada ? `Se conservó el perfil de topografía; ${n} cota(s) Z sin topografía se llenaron con el mapa. Para usar el perfil del mapa marque «Reemplazar también las cotas de topografía o escritas a mano».`
+      : `Perfil listo: ${r.muestras.length} puntos (${FUENTES[usada]}). ${n} cota(s) Z actualizadas${prot ? `, ${prot} de topografía conservadas${n ? '' : ' (para usar las del mapa marque «Reemplazar también las cotas de topografía o escritas a mano»)'}` : ''}.`, 'success');
     const listos = S.apoyos.every((a) => a.poste_altura || a.altura != null);
     if (listos) await C.calcular({ irA: 'perfil' });
     else toast('Asigne el poste a cada estructura para calcular el plantillado.', 'warn');
@@ -782,6 +851,8 @@ export function instalarGeo(C) {
     };
     $('#dm-perfil', vc).onclick = modalPerfil; $('#dm-perfil2', vc).onclick = modalPerfil;
     $('#btn-pegar-terreno', vc).onclick = () => C.pegarTerreno?.();
+    $('#dm-curvas', vc).onclick = () => $('#f-curvas', vc).click();
+    $('#f-curvas', vc).onchange = (e) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) modalCurvas(fs); };
     pintarTabla();
     await Promise.all([prepararFormulario(vc), montar(preferido)]);
   }
