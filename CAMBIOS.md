@@ -1,6 +1,21 @@
 # Cambios
 
-## Versión 1.0 (2026-10-27)
+## Versión 3.0 (2026-12-01)
+
+Se numera 3.0 para seguir después de la 2.9.0 (la 1.0 de octubre era esta misma línea de trabajo).
+
+**Celular y tableta (página web)**
+- Python (el motor de cálculo) carga en segundo plano en un proceso aparte: la pantalla no se congela y el cálculo
+  queda listo mientras se trabaja. Todo el motor se descarga en un solo archivo; Excel y PDF cargan sus librerías
+  solo cuando se piden.
+- Coordenadas, distancias y muestreo del perfil se calculan al instante, sin esperar a Python.
+- Perfil del terreno: usa los mosaicos SRTM de AWS (sin límite de consultas); Open-Meteo queda de respaldo y,
+  si responde 429 (demasiadas consultas), espera y reintenta.
+- Opción «Instalar la app» en PC, celular y tableta (botón ⇩ y tarjeta en Exportar), con los pasos para
+  Android, iPhone/iPad y la versión completa para PC (ZIP).
+- Ya no depende de SciPy (búsqueda de raíces propia en `calculos_mecanicos/raices.py`).
+
+## Versión 1.0 (2026-10-27) — equivale a la 2.9.x
 
 Primera versión estable. Se probó una línea completa de principio a fin (12 estructuras en Garzón, 1.4 km, 13.2 kV):
 proyecto nuevo con el clima del municipio (IDEAM), estructuras pegadas desde Excel, estructuras EH asignadas con el
