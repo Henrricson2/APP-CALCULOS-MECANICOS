@@ -70,6 +70,12 @@ class TM {
 }
 const _tm = {};
 const tm = (c) => (_tm[c] ||= new TM(SISTEMAS[c]));
+/** lat/lon -> [E, N] (o [lon, lat] si el sistema es geográfico) en el sistema `codigo`. */
+export function proyectar(codigo, lat, lon) {
+  const s = SISTEMAS[codigo];
+  if (!s || s.tipo === 'local') throw new Error(`Sistema no soportado: ${codigo}`);
+  return s.tipo === 'geografico' ? [lon, lat] : tm(codigo).directa(lat, lon);
+}
 
 export function distancia(lat1, lon1, lat2, lon2, a = A_GRS80, f = F_GRS80) { // Vincenty
   if (lat1 === lat2 && lon1 === lon2) return 0;

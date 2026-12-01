@@ -3,7 +3,7 @@
 //  2) Pyodide (Python en el navegador) -> web estática / celular sin servidor.
 //     La primera carga descarga ~40 MB (numpy, scipy, pandas, matplotlib); luego
 //     queda en caché del navegador y funciona sin internet.
-import { rpcLigero } from './geo-ligero.js?v=1';
+import { rpcLigero } from './geo-ligero.js?v=2';
 
 const PYODIDE_URL = 'https://cdn.jsdelivr.net/pyodide/v0.27.2/full/';
 
