@@ -1,5 +1,15 @@
 # Cambios
 
+## Versión 3.2 (2026-12-01)
+
+- **Topografía en shapefile de puntos (DEM / MDT, p. ej. malla 1×1 m)**: el botón ahora se llama
+  *🗺 Topografía (SHP)* y acepta curvas de nivel o un modelo de puntos con la cota en un campo (DEM, COTA, Z…) o
+  en la Z del punto. La cota de cada punto del recorrido (cada 2 m) se interpola con los puntos vecinos.
+- **Lo que la topografía no cubra se completa con el mapa** (Google con clave, si no SRTM), empatado verticalmente
+  con la topografía vecina en cada tramo para que no quede escalón. Las cotas quedan marcadas «topografía (DEM)»,
+  «topografía (curvas de nivel)» o «… (completa la topografía)».
+- Las capas sin cotas (p. ej. el eje de la línea) se reconocen y no se usan como topografía.
+
 ## Versión 3.1 (2026-12-01)
 
 - **Perfil desde las curvas de nivel de la topografía** (Estructuras y mapa → 🗺 Curvas de nivel (SHP)): se carga el

@@ -1,4 +1,4 @@
-# App de Cálculos Mecánicos – Líneas de Media Tensión (versión 3.1)
+# App de Cálculos Mecánicos – Líneas de Media Tensión (versión 3.2)
 
 Notas de la versión: [CAMBIOS.md](CAMBIOS.md).
 
@@ -40,8 +40,10 @@ Un solo motor Python (`calculos_mecanicos/`) para todas las plataformas:
   (el poste queda sobre el terreno) y el perfil entre estructuras; luego calcula y abre el perfil. Las
   cotas quedan marcadas «estimada»; las de topografía o escritas a mano se conservan. Avisa si se mueven
   estructuras después de obtenerlo.
-- **Perfil desde las curvas de nivel de la topografía** (botón *🗺 Curvas de nivel (SHP)*): cargue el shapefile
-  de curvas (.shp + .dbf + .prj, o un .zip). La app cruza el eje de la línea con cada curva (cada cruce es un
+- **Perfil desde la topografía** (botón *🗺 Topografía (SHP)*): cargue el shapefile de **curvas de nivel** o de
+  **puntos DEM** (malla 1×1 m, etc.) con su .dbf y .prj (o un .zip). Con puntos, la cota de cada punto del recorrido
+  se interpola con los vecinos; lo que la topografía no cubra se completa con el mapa, empatado con la topografía.
+  Con curvas (.shp + .dbf + .prj, o un .zip): La app cruza el eje de la línea con cada curva (cada cruce es un
   punto del perfil) e interpola la cota Z de cada estructura entre las curvas vecinas. Elija el campo de la
   cota y verifique el sistema de coordenadas (se lee del .prj). Si las curvas están en DWG, expórtelas a SHP
   desde Civil 3D (MAPEXPORT) o QGIS. «Obtener del mapa» no reemplaza este perfil a menos que se pida.
