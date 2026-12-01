@@ -1,5 +1,11 @@
 # Cambios
 
+## Versión 3.2.1 (2026-12-01)
+
+- Botón **🗺 Subir topografía** arriba en Estructuras y mapa (junto a «Perfil del terreno») y dentro de la ventana
+  del perfil. «Importar archivo» también acepta el shapefile de topografía (.shp/.dbf/.shx/.prj o .zip) y lo
+  lleva al perfil del terreno.
+
 ## Versión 3.2 (2026-12-01)
 
 - **Topografía en shapefile de puntos (DEM / MDT, p. ej. malla 1×1 m)**: el botón ahora se llama
