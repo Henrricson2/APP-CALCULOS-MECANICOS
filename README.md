@@ -1,4 +1,4 @@
-# App de Cálculos Mecánicos – Líneas de Media Tensión (versión 1.0)
+# App de Cálculos Mecánicos – Líneas de Media Tensión (versión 3.0)
 
 Notas de la versión: [CAMBIOS.md](CAMBIOS.md).
 

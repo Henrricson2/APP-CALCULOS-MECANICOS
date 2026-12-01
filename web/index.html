@@ -4,12 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#17324d">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Cálculos MT">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="description" content="Cálculos mecánicos y plantillado de catenarias para líneas de media tensión.">
   <title>Cálculos Mecánicos MT</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=18">
+  <link rel="stylesheet" href="styles.css?v=19">
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -60,7 +64,7 @@
           <div class="breadcrumb"><span class="bc-proyecto" id="bc-proyecto">Proyecto</span> <span>/</span> <strong id="breadcrumb-current">Resumen</strong></div>
         </div>
         <div class="top-actions">
-          <button class="icon-button" id="install-button" hidden title="Instalar aplicación">⇩ Instalar</button>
+          <button class="icon-button" id="install-button" hidden title="Instalar la app en este equipo" aria-label="Instalar la app">⇩<span class="txt"> Instalar</span></button>
           <span class="engine-chip" id="engine-chip" title="Motor de cálculo">…</span>
           <button class="btn btn-primary" id="btn-calcular" type="button">▶ Calcular</button>
         </div>
@@ -75,6 +79,6 @@
   <input type="file" id="file-excel" accept=".xlsx,.xlsm,.xls,.csv,.txt,.kml,.kmz" hidden>
   <input type="file" id="file-json" accept=".json,application/json" hidden>
 
-  <script type="module" src="js/app.js?v=26"></script>
+  <script type="module" src="js/app.js?v=31"></script>
 </body>
 </html>
