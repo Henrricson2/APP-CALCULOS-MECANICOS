@@ -374,7 +374,7 @@ export function instalarGeo(C) {
   function vistaEstructuras() {
     const herr = [['mover', '✥ Mover', 'Arrastrar y seleccionar estructuras'], ['insertar', '⊕ Insertar', 'Clic sobre un vano para insertar una estructura'], ['agregar', '＋ Nueva', 'Clic en el mapa para agregar una estructura al final'], ['medir', '📏 Medir', 'Medir distancia geodésica']];
     return `<div class="page-head" style="margin-bottom:12px"><div><h1>Estructuras y mapa</h1><p>Registre cada estructura con sus coordenadas: se agrega a la tabla y se dibuja en el mapa al instante. Edite en la tabla o arrastre en el mapa; todo queda sincronizado.</p></div>
-      <div class="actions"><button class="btn btn-primary" id="dm-perfil" title="Cotas Z y perfil del terreno desde Google o un modelo de elevación gratuito">⛰ Perfil del terreno</button><button class="btn" data-act="importar">⇪ Importar archivo</button><button class="btn" id="dm-pegar">⎘ Pegar varias</button><button class="btn" id="m-kmz">⇩ KMZ</button><button class="btn" data-act="kml3d" title="Diseño 3D para Google Earth (requiere cálculo)">⇩ Google Earth 3D</button><button class="btn" data-act="cad-dxf" title="Planta y 3D para AutoCAD (requiere cálculo)">⇩ DXF planta+3D</button><button class="btn" id="m-html" title="Mapa satelital en un solo archivo HTML (Folium/Leaflet, gratis)">⇩ Mapa HTML</button></div></div>
+      <div class="actions"><button class="btn btn-primary" id="dm-perfil" title="Cotas Z y perfil del terreno desde Google o un modelo de elevación gratuito">⛰ Perfil del terreno</button><button class="btn btn-primary" id="dm-topo" title="Subir la topografía (shapefile): malla de puntos DEM o curvas de nivel. Reemplaza las cotas de Google/SRTM">🗺 Subir topografía</button><button class="btn" data-act="importar">⇪ Importar archivo</button><button class="btn" id="dm-pegar">⎘ Pegar varias</button><button class="btn" id="m-kmz">⇩ KMZ</button><button class="btn" data-act="kml3d" title="Diseño 3D para Google Earth (requiere cálculo)">⇩ Google Earth 3D</button><button class="btn" data-act="cad-dxf" title="Planta y 3D para AutoCAD (requiere cálculo)">⇩ DXF planta+3D</button><button class="btn" id="m-html" title="Mapa satelital en un solo archivo HTML (Folium/Leaflet, gratis)">⇩ Mapa HTML</button></div></div>
       <div class="dm-layout">
         <div class="dm-izq">
           <div class="card dm-form-card">
@@ -635,6 +635,7 @@ export function instalarGeo(C) {
     if (con.length < 2 || con.length !== S.apoyos.length) return toast('Todas las estructuras (mínimo 2) deben tener latitud y longitud.', 'warn');
     const clave = S.config?.google_maps_key;
     const m = modal('Perfil del terreno desde las coordenadas', `<p class="small muted">La app traza la línea por sus estructuras, toma puntos a lo largo del recorrido y consulta la altura del terreno en cada uno. Con eso llena la <b>cota Z</b> de cada estructura (el poste queda parado sobre el terreno) y arma el <b>perfil del terreno</b> entre estructuras.</p>
+      <p class="small" style="margin:0 0 10px">¿Tiene topografía (malla DEM o curvas de nivel en shapefile)? <button type="button" class="btn btn-small btn-soft" id="pf-topo">🗺 Subir topografía</button></p>
       <div class="form-grid">
         <label class="field-group full"><span class="field-label">Fuente de las alturas</span><select class="select" id="pf-fuente">
           <option value="google" ${clave ? 'selected' : 'disabled'}>${FUENTES.google}${clave ? '' : ' — falta la clave'}</option>
@@ -646,6 +647,7 @@ export function instalarGeo(C) {
       <p class="small muted">Son modelos de superficie (pueden medir sobre árboles o construcciones; error típico de 2 a 10 m). Sirven para prediseño; para planos definitivos use topografía.</p>`,
       '<button class="btn" data-x>Cancelar</button><button class="btn btn-primary" data-ok>⛰ Obtener perfil</button>');
     $('[data-x]', m.root).onclick = m.cerrar;
+    $('#pf-topo', m.root).onclick = () => { m.cerrar(); elegirTopografia(); };
     $('[data-ok]', m.root).onclick = async () => {
       const fuente = $('#pf-fuente', m.root).value, paso = Math.max(2, num($('#pf-paso', m.root).value) || 10), reemp = $('#pf-reemp', m.root).checked;
       m.cerrar();
@@ -653,6 +655,12 @@ export function instalarGeo(C) {
     };
   }
   // ---- perfil desde la topografía en shapefile: curvas de nivel o modelo de puntos (DEM / MDT)
+  function elegirTopografia() {
+    const i = document.createElement('input');
+    i.type = 'file'; i.multiple = true; i.accept = '.shp,.dbf,.prj,.zip,.cpg,.shx';
+    i.onchange = () => { const fs = [...i.files]; if (fs.length) modalCurvas(fs); };
+    i.click();
+  }
   async function modalCurvas(files) {
     const con = S.apoyos.filter((a) => a.lat != null);
     if (con.length < 2 || con.length !== S.apoyos.length) return toast('Primero registre las estructuras con sus coordenadas (mínimo 2).', 'warn');
@@ -897,6 +905,7 @@ export function instalarGeo(C) {
     $('#dm-perfil', vc).onclick = modalPerfil; $('#dm-perfil2', vc).onclick = modalPerfil;
     $('#btn-pegar-terreno', vc).onclick = () => C.pegarTerreno?.();
     $('#dm-curvas', vc).onclick = () => $('#f-curvas', vc).click();
+    $('#dm-topo', vc).onclick = () => $('#f-curvas', vc).click();
     $('#f-curvas', vc).onchange = (e) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) modalCurvas(fs); };
     pintarTabla();
     await Promise.all([prepararFormulario(vc), montar(preferido)]);
@@ -1057,6 +1066,6 @@ export function instalarGeo(C) {
     vistas: { proyectos: vistaProyectos },
     enlaces: { proyectos: enlazarProyectos },
     vistaEstructuras, enlazarEstructuras,
-    asistente, cambiar, deshacer, rehacer, guardarServidor, crearProyecto, sincronizarAlIniciar, insertarEnPerfil, editar: editarCampo, eliminar, programarGuardado, hayGeo, rpc, listaSistemas,
+    asistente, cambiar, topografia: modalCurvas, elegirTopografia, deshacer, rehacer, guardarServidor, crearProyecto, sincronizarAlIniciar, insertarEnPerfil, editar: editarCampo, eliminar, programarGuardado, hayGeo, rpc, listaSistemas,
   };
 }

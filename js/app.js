@@ -1,7 +1,7 @@
 // App Cálculos Mecánicos MT — interfaz PWA (PC, web y celular).
 import { detectarMotor } from './motor.js?v=20';
 import { dibujarPerfil, paginas, paginasEscala, perfilInteractivo, abscisaK, COLORES_CIRCUITOS } from './perfil.js?v=15';
-import { instalarGeo } from './geo-ui.js?v=29';
+import { instalarGeo } from './geo-ui.js?v=30';
 import { generarKML3D } from './earth3d.js?v=3';
 import { generarDXF, generarBibliotecaDXF } from './cad.js?v=3';
 import { visorProyecto } from './visor3d.js?v=2';
@@ -930,7 +930,12 @@ async function iniciar() {
   $$('.nav-item').forEach((b) => b.addEventListener('click', () => ir(b.dataset.view)));
   $('#menu-button').onclick = abrirMenu; $('#scrim').onclick = cerrarMenu;
   $('#btn-calcular').onclick = () => calcular();
-  $('#file-excel').onchange = (e) => { GEO.asistente(e.target.files[0]); e.target.value = ''; };
+  $('#file-excel').onchange = (e) => {
+    const fs = [...e.target.files]; e.target.value = '';
+    // shapefile (o .zip) de topografía: va al perfil del terreno; el resto, al asistente de importación
+    if (fs.some((f) => /\.(shp|dbf|shx|prj)$/i.test(f.name)) || (fs.length === 1 && /\.zip$/i.test(fs[0].name))) return GEO.topografia(fs);
+    if (fs[0]) GEO.asistente(fs[0]);
+  };
   $('#file-json').onchange = (e) => { abrirProyecto(e.target.files[0]); e.target.value = ''; };
   window.addEventListener('hashchange', () => ir(location.hash.slice(1)));
   let tRes; window.addEventListener('resize', () => { clearTimeout(tRes); tRes = setTimeout(() => { if (['perfil', 'resumen'].includes(S.vista) && S.resultado) ir(S.vista, true); }, 200); });
