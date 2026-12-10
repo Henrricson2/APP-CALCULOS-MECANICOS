@@ -831,7 +831,7 @@ const VISTAS = {
   advertencias() {
     const r = S.resultado;
     if (!r) return sinResultado();
-    const tipo = (a) => /no cumple|distancia al terreno|ARRIBA|gravivano/i.test(a) ? 'err' : (/No hay columna|No se indicó/.test(a) ? 'info' : '');
+    const tipo = (a) => /no cumple|distancia al terreno|ARRIBA|gravivano/i.test(a) ? 'err' : (/No hay columna|No se indicó|Sin retenciones intermedias/.test(a) ? 'info' : '');
     return `<div class="page-head"><div><h1>Advertencias <span class="badge badge-orange">${r.advertencias.length}</span></h1><p>Revise cada punto antes de emitir planos.</p></div></div>
       ${r.advertencias.length ? `<ul class="adv-list">${r.advertencias.map((a) => `<li class="${tipo(a)}">${tipo(a) === 'err' ? '✖' : tipo(a) === 'info' ? 'ⓘ' : '⚠'} <span>${h(a)}</span></li>`).join('')}</ul>` : '<div class="card empty"><div class="big">✓</div><h3>Sin advertencias</h3></div>'}`;
   },

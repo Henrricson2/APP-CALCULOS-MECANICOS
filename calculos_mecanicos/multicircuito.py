@@ -113,7 +113,7 @@ def calcular_circuitos(datos: DatosLinea, proyecto: Proyecto) -> list[ResultadoC
             raise ErrorCalculo(f"{nom}: {e}") from e
         # numeración global de vanos para que coincida con la línea completa
         r.vanos["Vano"] = r.vanos["Vano"] + i0
-        adv = [f"[{nom}] {a}" for a in r.advertencias if not a.startswith("No se indicó 'Tipo'")]
+        adv = [f"[{nom}] {a}" for a in r.advertencias if not a.startswith("Sin retenciones intermedias")]
         out.append(ResultadoCircuito(c, i0, i1, alturas, r, adv))
     return out
 

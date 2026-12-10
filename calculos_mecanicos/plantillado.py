@@ -105,8 +105,8 @@ def calcular_plantillado(datos: DatosLinea, proyecto: Proyecto) -> ResultadoPlan
         secciones.append(Seccion(s, i0, i1, vs, ar, estado))
         seccion_de_vano[i0:i1] = s - 1
     if len(secciones) == 1 and n > 1:
-        adv.append("No se indicó 'Tipo' de apoyo: toda la línea se trata como UNA sola sección "
-                   "de tendido. Indique las retenciones para un cálculo más preciso.")
+        adv.append("Sin retenciones intermedias: toda la línea es UNA sola sección de tendido. Si hay "
+                   "retenciones en el medio, márquelas con Tipo = R para un cálculo más preciso.")
 
     # ------------------------------------------------------------ catenarias
     cats, frias = [], []
