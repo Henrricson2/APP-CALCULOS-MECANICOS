@@ -70,6 +70,9 @@ export class MotorServidor {
       versiones: async (id) => (await j(`api/proyectos/${id}/versiones`)).versiones,
       version_obtener: async (id, v) => (await j(`api/proyectos/${id}/versiones/${v}`)).version,
       archivar: (id) => post(`api/proyectos/${id}/archivar`),
+      capas: async (id) => (await j(`api/proyectos/${id}/capas`)).capas,
+      guardarCapa: (id, capa) => post(`api/proyectos/${id}/capas`, { capa }),
+      borrarCapa: (id, cid) => post(`api/proyectos/${id}/capas/${cid}/borrar`),
     };
   }
 }
@@ -95,7 +98,7 @@ export const proyectosLocales = {
     return Object.values(leerLocal()).filter((p) => !p.archivado).map((p) => {
       const c = p.datos.calculo || {};
       return { id: p.id, nombre: p.nombre, departamento: p.datos.meta?.departamento, municipio: p.datos.meta?.municipio, creado: p.creado, actualizado: p.actualizado,
-        n_postes: (p.datos.apoyos || []).length, n_versiones: (p.versiones || []).length, calc_fecha: c.fecha, calc_desactualizado: c.desactualizado,
+        n_postes: p.datos.n_estructuras ?? (p.datos.apoyos || []).length, n_tramos: p.datos.n_tramos, n_versiones: (p.versiones || []).length, calc_fecha: c.fecha, calc_desactualizado: c.desactualizado,
         calc_longitud_m: c.longitud_m, calc_vanos: c.vanos, calc_no_cumplen: c.no_cumplen, calc_arrancamiento: c.arrancamiento, calc_advertencias: c.advertencias };
     }).sort((a, b) => (b.actualizado || '').localeCompare(a.actualizado || ''));
   },
@@ -115,7 +118,24 @@ export const proyectosLocales = {
   async versiones(id) { return (leerLocal()[id]?.versiones || []).map(({ id: i, fecha, comentario }) => ({ id: i, fecha, comentario })).reverse(); },
   async version_obtener(id, v) { return (leerLocal()[id]?.versiones || []).find((x) => String(x.id) === String(v)); },
   async archivar(id) { const todo = leerLocal(); if (todo[id]) { todo[id].archivado = true; escribirLocal(todo); } return { ok: true }; },
+  // capas KMZ/KML: en IndexedDB (pueden pesar varios MB; localStorage no alcanza)
+  async capas(id) { return (await idbTodo()).filter((c) => c.proyecto_id === id).sort((a, b) => (a.creado || '').localeCompare(b.creado || '')); },
+  async guardarCapa(id, capa) { const c = { ...capa, id: capa.id || Math.random().toString(16).slice(2, 14), proyecto_id: id, creado: capa.creado || ahora() }; await idbOp('readwrite', (s) => s.put(c)); return { id: c.id }; },
+  async borrarCapa(id, cid) { await idbOp('readwrite', (s) => s.delete(cid)); return { ok: true }; },
 };
+function idbAbrir() {
+  return new Promise((ok, mal) => {
+    if (typeof indexedDB === 'undefined') return mal(new Error('Este navegador no permite guardar capas grandes (sin IndexedDB).'));
+    const r = indexedDB.open('cm-capas', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('capas', { keyPath: 'id' });
+    r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error || new Error('No se pudo abrir el almacenamiento de capas.'));
+  });
+}
+async function idbOp(modo, fn) {
+  const db = await idbAbrir();
+  return new Promise((ok, mal) => { const t = db.transaction('capas', modo); const r = fn(t.objectStore('capas')); t.oncomplete = () => ok(r?.result); t.onerror = () => mal(t.error || new Error('Error al guardar la capa (¿almacenamiento lleno?).')); });
+}
+async function idbTodo() { const db = await idbAbrir(); return new Promise((ok, mal) => { const r = db.transaction('capas').objectStore('capas').getAll(); r.onsuccess = () => ok(r.result || []); r.onerror = () => mal(r.error); }); }
 
 export class MotorPyodide {
   get proyectos() { return proyectosLocales; }

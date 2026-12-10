@@ -368,3 +368,94 @@ tr.row-actual td { background: var(--soft-teal); }
 .eh-prev{border:1px solid var(--border);border-radius:10px;margin:8px 0;overflow:hidden;background:#eef3f7}
 .eh-prev-head{display:flex;gap:10px;align-items:center;padding:6px 10px;background:#fff;border-bottom:1px solid var(--border)}
 .eh-prev-head b{flex:1;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---- capas KMZ/KML de infraestructura existente (panel tipo «Lugares» de Google Earth) */
+.dm-der .mapa-card { position: relative; }
+.infra-panel { position: absolute; top: 10px; left: 54px; z-index: 900; width: 270px; max-width: calc(100% - 70px); max-height: calc(100% - 20px);
+  display: flex; flex-direction: column; background: var(--surface, #fff); border: 1px solid var(--border, #d8e0e7); border-radius: 10px;
+  box-shadow: 0 6px 24px rgba(16, 37, 58, .22); font-size: 13px; }
+.infra-panel[hidden] { display: none; }
+.infra-cab { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-bottom: 1px solid var(--border, #e3e9ee); }
+.infra-barra { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--border, #e3e9ee); }
+.infra-barra label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.infra-lista { overflow: auto; flex: 1; padding: 4px 0; min-height: 60px; }
+.infra-pie { margin: 0; padding: 6px 10px; border-top: 1px solid var(--border, #e3e9ee); }
+.infra-capa { border-bottom: 1px solid var(--border, #eef2f5); padding-bottom: 4px; }
+.infra-fila { display: flex; align-items: center; gap: 4px; padding: 3px 8px; min-height: 26px; }
+.infra-fila:hover { background: var(--soft, #f2f6f9); }
+.infra-fila.off .infra-nom, .infra-capa.off .infra-fila:not(.infra-raiz) { opacity: .5; }
+.infra-raiz { font-weight: 600; }
+.infra-tg { width: 16px; flex: none; border: 0; background: none; padding: 0; cursor: pointer; color: var(--muted, #657684); font-size: 11px; }
+.infra-nom { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.infra-n { flex: none; font-size: 11px; color: var(--muted, #657684); }
+.infra-acc { flex: none; border: 0; background: none; cursor: pointer; color: var(--muted, #657684); padding: 2px 4px; border-radius: 4px; }
+.infra-acc:hover { background: var(--soft, #e8eef3); color: var(--text, #17324d); }
+.infra-det { padding: 0 10px 2px 46px; }
+.infra-fila input[type=checkbox] { margin: 0; flex: none; }
+.infra-pop { font-size: 12px; max-height: 260px; overflow: auto; }
+.infra-pop-ruta { color: #657684; font-size: 11px; margin: 2px 0 4px; }
+.infra-pop-coord { font-family: ui-monospace, monospace; font-size: 11px; margin-bottom: 4px; }
+.infra-pop table { border-collapse: collapse; width: 100%; }
+.infra-pop th { text-align: left; font-weight: 600; padding: 2px 6px 2px 0; vertical-align: top; white-space: nowrap; color: #34495e; }
+.infra-pop td { padding: 2px 0; word-break: break-word; }
+.lf-etq-infra span { position: absolute; left: 7px; top: -16px; white-space: nowrap; font: 600 11px/1.2 system-ui, sans-serif; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; pointer-events: none; }
+.etq-infra { font: 600 11px system-ui, sans-serif; fill: #17324d; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+@media (max-width: 700px) { .infra-panel { left: 10px; width: calc(100% - 20px); max-height: 55%; } }
+.infra-detalle { position: relative; border-top: 1px solid var(--border, #e3e9ee); padding: 8px 10px; max-height: 40%; overflow: auto; background: var(--soft, #f7fafc); }
+.infra-detalle[hidden] { display: none; }
+.infra-detalle > .infra-acc { position: absolute; top: 4px; right: 4px; }
+
+/* ---- tipo de proyecto: media / alta tensión */
+.badge.tipo-linea { margin-left: 8px; vertical-align: middle; font-size: 11px; letter-spacing: .02em; }
+.badge.tipo-linea.mt { background: #e8f1f8; color: #1f5a8a; }
+.badge.tipo-linea.at { background: #fdeee4; color: #b4501f; }
+h1 .badge.tipo-linea { font-size: 13px; }
+.sel-torre { min-width: 132px; }
+.grid-edit select[data-k=pata] { min-width: 76px; }
+.at-card .form-grid .field-help { min-height: 0; }
+/* ---- buscador de torres de alta tensión */
+.at-lista .eh-card img { width: 92px; height: 132px; object-fit: contain; background: #fff; border: 1px solid #eef2f5; }
+.at-card-t.sug { border-color: #e7b54a; }
+.at-prev { display: grid; grid-template-columns: minmax(200px, 300px) 1fr; gap: 14px; border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin: 8px 0; background: #f8fafc; }
+.at-prev[hidden] { display: none; }
+.at-prev-img { background: #fff; border-radius: 8px; border: 1px solid #e6ecf1; display: grid; place-items: center; height: 340px; }
+.at-prev-img img { max-width: 100%; max-height: 330px; }
+.at-prev-head { display: flex; gap: 10px; align-items: baseline; margin-bottom: 6px; }
+.at-prev-head b { font-size: 18px; }
+.at-prev-head span { flex: 1; color: var(--muted); font-size: 13px; }
+.at-ficha { width: 100%; font-size: 13px; border-collapse: collapse; }
+.at-ficha th { text-align: left; color: var(--muted); font-weight: 600; padding: 4px 10px 4px 0; white-space: nowrap; vertical-align: top; }
+.at-ficha td { padding: 4px 0; }
+.at-nivel-fil { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 6px 0 2px; }
+.at-nivel-fil .eh-chips { margin: 0; }
+.at-prev-head .badge { flex: none; }
+.badge-blue { background: #dbeafe; color: #1e40af; }
+.at-pie { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+.at-btn { display: inline-flex; align-items: center; gap: 6px; min-width: 112px; }
+.at-btn img { width: 22px; height: 30px; object-fit: contain; background: #fff; border-radius: 3px; }
+.at-form-prev { display: flex; gap: 10px; align-items: center; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.at-form-prev img { width: 54px; height: 76px; object-fit: contain; background: #fff; border: 1px solid #e6ecf1; border-radius: 6px; cursor: zoom-in; }
+.at-mini { width: 26px; height: 36px; object-fit: contain; vertical-align: middle; background: #fff; }
+@media (max-width: 760px) { .at-prev { grid-template-columns: 1fr; } .at-prev-img { height: 260px; } }
+
+/* ---- red de varios tramos (v3.5) */
+.tramos-card { margin-bottom: 12px; }
+.tramos-card .section-head { margin-bottom: 8px; }
+.tramos-lista { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.tramo-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: #fff; border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; color: var(--navy); }
+.tramo-chip small { color: var(--muted); }
+.tramo-chip.on { background: var(--navy); color: #fff; border-color: var(--navy); cursor: default; }
+.tramo-chip.on small { color: #cbd5e1; }
+.tramo-chip:not(.on):hover { border-color: var(--navy); }
+.tramo-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; margin-right: 4px; vertical-align: middle; }
+.tramo-info { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.nombre-cel { display: flex; align-items: center; gap: 4px; }
+.nombre-cel .name { min-width: 70px; }
+.tramo-badge { cursor: pointer; white-space: nowrap; border: 1px solid var(--border); background: #f8fafc; font-size: 11px; padding: 1px 6px; }
+tr.row-compartida td { background: #f1f5f9; }
+tr.row-compartida input:disabled, tr.row-compartida select:disabled { color: var(--muted); }
+.bc-tramo { width: auto; max-width: 220px; margin-left: 8px; padding: 3px 8px; font-size: 13px; border-width: 2px; }
+.bc-tramo[hidden] { display: none; }
+.radio-linea { display: flex; gap: 8px; align-items: baseline; margin: 4px 0; }
+.planta-svg .etq-tramo { font-size: 12px; font-weight: 700; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.planta-svg .otro { cursor: pointer; }

@@ -105,8 +105,8 @@ def altura_amarre_desde_poste(L: float, crit, bajo_cima: float | None = None) ->
     return L - empotramiento(L, crit) - (crit.amarre_bajo_cima_m if bajo_cima is None else bajo_cima)
 
 
-def verificar_estructuras(res, estructuras: list[dict], deflexiones=None):
-    """Devuelve (DataFrame, advertencias, resumen) de la verificación de postes y templetes."""
+def _contexto(res, estructuras):
+    """Hipótesis de cargas, presión de viento y «aportes» (un aporte por circuito) de la línea."""
     p, crit, cond = res.proyecto, res.proyecto.criterios, res.proyecto.conductor
     ap = res.datos.apoyos
     n_ap = len(ap)
@@ -116,7 +116,6 @@ def verificar_estructuras(res, estructuras: list[dict], deflexiones=None):
         next((k for k, h in p.hipotesis.items() if h.viento_kmh), p.hipotesis_plantillado)
     hip = p.hipotesis[hk]
     q = hip.presion_viento_kgf_m2()
-    x = ap["x"].to_numpy()
 
     # Un «aporte» por circuito: el principal recorre toda la línea; los adicionales, su tramo.
     def aporte(nombre, r, cond, nf, i0, alturas, herrajes):
@@ -143,7 +142,70 @@ def verificar_estructuras(res, estructuras: list[dict], deflexiones=None):
     for c in getattr(res, "circuitos", None) or []:
         aportes.append(aporte(c.nombre, c.res, c.circuito.conductor, int(c.circuito.n_fases), c.i0,
                               c.alturas, float(c.circuito.peso_herrajes_kgf or 0)))
-    multi = len(aportes) > 1
+    return {"hk": hk, "q": q, "aportes": aportes, "n_ap": n_ap}
+
+
+def _cargas_en(ctx, i, alfa, nombre_apoyo):
+    """Cargas que ponen los conductores propios de la línea en la estructura i (todos sus circuitos)."""
+    hk, q = ctx["hk"], ctx["q"]
+    R_tot = Fv_tot = MF = V_cond = herr = 0.0
+    presentes, cargas = [], []
+    for A in ctx["aportes"]:
+        if not (A["i0"] <= i <= A["i1"]):
+            continue
+        k = i - A["i0"]
+        H1 = A["H"](k - 1) if k > 0 else 0.0
+        H2 = A["H"](k) if k < A["n"] else 0.0
+        terminal = k == 0 or k == A["n"]
+        nf_c = A["nf"]
+        R = nf_c * math.sqrt(max(H1 ** 2 + H2 ** 2 - 2 * H1 * H2 * math.cos(math.radians(alfa)), 0.0))
+        xl = A["r"].datos.apoyos["x"].to_numpy()
+        eolo = ((xl[k] - xl[k - 1] if k > 0 else 0) + (xl[k + 1] - xl[k] if k < A["n"] else 0)) / 2
+        Fv = nf_c * q * A["cond"].diametro_m * eolo
+        F = math.hypot(R, Fv) if terminal else R + Fv
+        h_c = float(A["alturas"][k])
+        izq = A["r"].catenarias[k - 1] if k > 0 else None
+        der = A["r"].catenarias[k] if k < A["n"] else None
+        g = (der.b if der else xl[k]) - (izq.b if izq else xl[k])
+        Vc = nf_c * A["cond"].peso_kgf_m * max(g, 0)
+        R_tot += R; Fv_tot += Fv; MF += F * h_c; V_cond += Vc; herr += A["herrajes"]
+        presentes.append(A["nombre"])
+        cargas.append({"Apoyo": nombre_apoyo, "Circuito": A["nombre"], "Conductor": A["cond"].nombre,
+                       "Fases": nf_c, "Función": "Terminal" if terminal else ("Retención" if A["r"].datos.apoyos["retencion"][k] else "Suspensión"),
+                       "Altura amarre (m)": round(h_c, 2), f"H izq. {hk} (kgf)": round(H1, 1),
+                       f"H der. {hk} (kgf)": round(H2, 1), "Tiro (kgf)": round(R, 1),
+                       "Viento conductores (kgf)": round(Fv, 1), "Fuerza horizontal (kgf)": round(F, 1),
+                       "Momento en la base (kgf·m)": round(F * h_c, 1), "Peso conductores (kgf)": round(Vc, 1)})
+    return {"R": R_tot, "Fv": Fv_tot, "M": MF, "V": V_cond, "herr": herr, "circuitos": presentes}, cargas
+
+
+def cargas_propias(res, estructuras=None, deflexiones=None) -> list[dict]:
+    """Por estructura: tiro, viento, momento y peso que ponen SUS conductores (para sumarlos en el
+    poste compartido con otro tramo de la red, p. ej. el arranque de una derivación)."""
+    n_ap = len(res.datos.apoyos)
+    if not estructuras or len(estructuras) != n_ap:
+        estructuras = [{} for _ in range(n_ap)]
+    ctx = _contexto(res, estructuras)
+    out = []
+    for i in range(n_ap):
+        alfa = abs(float(deflexiones[i])) if deflexiones and deflexiones[i] is not None else 0.0
+        tot, _ = _cargas_en(ctx, i, alfa, res.datos.apoyos["nombre"][i])
+        tot["conductor"] = res.proyecto.conductor.nombre
+        tot["fases"] = int(res.proyecto.criterios.n_fases)
+        out.append({k: (round(v, 2) if isinstance(v, float) else v) for k, v in tot.items()})
+    return out
+
+
+def verificar_estructuras(res, estructuras: list[dict], deflexiones=None):
+    """Devuelve (DataFrame, advertencias, resumen) de la verificación de postes y templetes."""
+    crit = res.proyecto.criterios
+    ap = res.datos.apoyos
+    n_ap = len(ap)
+    if not estructuras or len(estructuras) != n_ap:
+        estructuras = [{} for _ in range(n_ap)]
+    ctx = _contexto(res, estructuras)
+    hk, q = ctx["hk"], ctx["q"]
+    multi = len(ctx["aportes"]) > 1 or any((e or {}).get("cargas_externas") for e in estructuras)
 
     filas, adv, cargas = [], [], []
     sin_poste, req, insuf = [], 0, 0
@@ -156,34 +218,20 @@ def verificar_estructuras(res, estructuras: list[dict], deflexiones=None):
             peso_est = peso is not None
         alfa = abs(float(deflexiones[i])) if deflexiones and deflexiones[i] is not None else 0.0
         # cargas de cada circuito presente en la estructura
-        R_tot = Fv_tot = MF = V_cond = herr = 0.0
-        presentes = []
-        for A in aportes:
-            if not (A["i0"] <= i <= A["i1"]):
-                continue
-            k = i - A["i0"]
-            H1 = A["H"](k - 1) if k > 0 else 0.0
-            H2 = A["H"](k) if k < A["n"] else 0.0
-            terminal = k == 0 or k == A["n"]
-            nf_c = A["nf"]
-            R = nf_c * math.sqrt(max(H1 ** 2 + H2 ** 2 - 2 * H1 * H2 * math.cos(math.radians(alfa)), 0.0))
-            xl = A["r"].datos.apoyos["x"].to_numpy()
-            eolo = ((xl[k] - xl[k - 1] if k > 0 else 0) + (xl[k + 1] - xl[k] if k < A["n"] else 0)) / 2
-            Fv = nf_c * q * A["cond"].diametro_m * eolo
-            F = math.hypot(R, Fv) if terminal else R + Fv
-            h_c = float(A["alturas"][k])
-            izq = A["r"].catenarias[k - 1] if k > 0 else None
-            der = A["r"].catenarias[k] if k < A["n"] else None
-            g = (der.b if der else xl[k]) - (izq.b if izq else xl[k])
-            Vc = nf_c * A["cond"].peso_kgf_m * max(g, 0)
-            R_tot += R; Fv_tot += Fv; MF += F * h_c; V_cond += Vc; herr += A["herrajes"]
-            presentes.append(A["nombre"])
-            cargas.append({"Apoyo": ap["nombre"][i], "Circuito": A["nombre"], "Conductor": A["cond"].nombre,
-                           "Fases": nf_c, "Función": "Terminal" if terminal else ("Retención" if A["r"].datos.apoyos["retencion"][k] else "Suspensión"),
-                           "Altura amarre (m)": round(h_c, 2), f"H izq. {hk} (kgf)": round(H1, 1),
-                           f"H der. {hk} (kgf)": round(H2, 1), "Tiro (kgf)": round(R, 1),
-                           "Viento conductores (kgf)": round(Fv, 1), "Fuerza horizontal (kgf)": round(F, 1),
-                           "Momento en la base (kgf·m)": round(F * h_c, 1), "Peso conductores (kgf)": round(Vc, 1)})
+        tot, filas_c = _cargas_en(ctx, i, alfa, ap["nombre"][i])
+        cargas += filas_c
+        R_tot, Fv_tot, MF, V_cond, herr = tot["R"], tot["Fv"], tot["M"], tot["V"], tot["herr"]
+        presentes = list(tot["circuitos"])
+        # otros tramos de la red que comparten este poste (arranque de una derivación)
+        for ex in (e.get("cargas_externas") or []):
+            R_tot += float(ex.get("R") or 0); Fv_tot += float(ex.get("Fv") or 0); MF += float(ex.get("M") or 0)
+            V_cond += float(ex.get("V") or 0); herr += float(ex.get("herr") or 0)
+            presentes.append(str(ex.get("nombre") or "Otro tramo"))
+            cargas.append({"Apoyo": ap["nombre"][i], "Circuito": str(ex.get("nombre") or "Otro tramo"),
+                           "Conductor": ex.get("conductor") or "", "Fases": ex.get("fases"), "Función": "Otro tramo de la red",
+                           "Tiro (kgf)": round(float(ex.get("R") or 0), 1), "Viento conductores (kgf)": round(float(ex.get("Fv") or 0), 1),
+                           "Momento en la base (kgf·m)": round(float(ex.get("M") or 0), 1),
+                           "Peso conductores (kgf)": round(float(ex.get("V") or 0), 1)})
         h_am = float(ap["altura"][i]) if float(ap["altura"][i]) > 0 else None
         fila = {"Apoyo": ap["nombre"][i], "Tipo": "Retención" if ap["retencion"][i] else "Suspensión",
                 "Estructura EH": e.get("estructura") or "",

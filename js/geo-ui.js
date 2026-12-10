@@ -1,10 +1,13 @@
 // Etapa 1: proyectos persistentes, asistente de importación con sistemas de coordenadas,
 // pestaña «Estructuras y mapa»: tabla CRUD sincronizada con el mapa (Leaflet, Google o planta propia), deshacer/rehacer.
-import { obtenerCotas, FUENTES, muestrasRecorrido, vincenty } from './elevacion.js?v=3';
-import { PlantaSVG, PlantaGoogle, PlantaLeaflet, cargarGoogle, cargarLeaflet } from './mapa.js?v=15';
-import { cargarCatalogo, abrirSelector } from './estructuras-eh.js?v=6';
+import { obtenerCotas, FUENTES, muestrasRecorrido, vincenty } from './elevacion.js?v=6';
+import { PlantaSVG, PlantaGoogle, PlantaLeaflet, cargarGoogle, cargarLeaflet } from './mapa.js?v=17';
+import { iniciarTramos, tramoActivo, tramoPorId, hayRed, activar, volcar, sincronizar, colorTramo, derivacionesDe, nuevoIdTramo } from './tramos.js?v=1';
+import { esAT, nivelAT, opcionesTorre, opcionesPata, torreAT, faseBajaAT, aplicarAT, catalogoAT, abrirSelectorAT, imgTorre, torreAutoJS } from './at-ui.js?v=3';
+import { leerCapa, leerVisibilidad, guardarVisibilidad, borrarVisibilidad } from './capas-kml.js?v=1';
+import { cargarCatalogo, abrirSelector, deflexion } from './estructuras-eh.js?v=6';
 import { rpcLigero } from './geo-ligero.js?v=2';
-import { analizar as analizarCurvas, evaluar as evaluarTopo, sistemasCurvas } from './curvas.js?v=2';
+import { analizar as analizarCurvas, evaluar as evaluarTopo, sistemasCurvas } from './curvas.js?v=3';
 
 export function instalarGeo(C) {
   const { S, $, $$, h, nf, num, toast, modal, cargando } = C;
@@ -14,6 +17,9 @@ export function instalarGeo(C) {
   S.mapaModo = 'mover';
   S.capas = { etiquetas: true, coords: false };
   let planta = null, sistemas = null, tGuardar = null;
+  // capas KMZ/KML de infraestructura existente del proyecto (solo referencia en el mapa)
+  const infra = { pid: undefined, capas: [], nombres: false, abierto: true };
+  try { const v = JSON.parse(localStorage.getItem('cm-infra-ui') || '{}'); infra.nombres = !!v.nombres; infra.abierto = v.abierto !== false; } catch { /* */ }
 
   // ------------------------------------------------------------- utilidades
   const hayGeo = () => S.apoyos.some((a) => a.lat != null && a.lat !== '');
@@ -34,8 +40,9 @@ export function instalarGeo(C) {
     return sistemas;
   }
   const nuevoId = () => 'P-' + Math.random().toString(16).slice(2, 12);
-  function nombreUnico(base) {
-    const usados = new Set(S.apoyos.map((a) => String(a.nombre)));
+  function nombreUnico(base) {   // único en toda la red (todos los tramos)
+    volcar(S);
+    const usados = new Set([...S.apoyos, ...(S.tramos || []).flatMap((t) => (t.id === S.tramoId ? [] : t.apoyos || []))].map((a) => String(a.nombre)));
     if (!usados.has(base)) return base;
     for (let k = 1; ; k++) if (!usados.has(`${base}.${k}`)) return `${base}.${k}`;
   }
@@ -126,10 +133,14 @@ export function instalarGeo(C) {
     return false;
   }
   // Crea un proyecto nuevo e independiente: parámetros por defecto (o copiados), sin estructuras ni cálculo.
-  async function crearProyecto({ nombre, meta = {}, estado = null, copiarParametros = false }) {
+  async function crearProyecto({ nombre, meta = {}, estado = null, copiarParametros = false, tipo = null, serie = null }) {
     await guardarActual();
     const base = copiarParametros ? C.clon(S.proyecto) : C.clon(S.defaults);
     C.aplicarEstado(estado || { proyecto: base });
+    if (!estado && tipo) {   // media y alta tensión son independientes: cada proyecto nace con lo suyo
+      if (tipo.startsWith('AT')) { if (!copiarParametros || !esAT(S) || nivelAT(S) !== tipo.slice(2)) aplicarAT(S, C.clon, tipo.slice(2), serie); else S.proyecto.at.serie = serie || S.proyecto.at.serie; }
+      else if (esAT(S)) { S.proyecto = C.clon(S.defaults); }
+    }
     S.proyecto.nombre = nombre;
     S.meta = { ...meta }; S.hist = { pila: [], futuro: [] }; S.sel = -1;
     // proyecto nuevo: las hipótesis se llenan solas con el clima del municipio (IDEAM); siguen editables
@@ -199,6 +210,12 @@ export function instalarGeo(C) {
     const muni = info.departamentos.Huila;
     const m = modal('Nuevo proyecto', `<div class="form-grid">
       <label class="field-group full"><span class="field-label">Nombre del proyecto</span><input class="input" id="np-nombre" placeholder="Ej. Red MT vereda El Caguán"></label>
+      <label class="field-group full"><span class="field-label">Tipo de proyecto</span><select class="select" id="np-tipo">
+        <option value="MT">Media tensión · postes hasta 34,5 kV (EH-RAA-004)</option>
+        <option value="AT115">Alta tensión 115 kV · torres (familias A, B, C, D, 2A–2D, postes PS/PA/PT…)</option>
+        <option value="AT230">Alta tensión 230 kV · torres (familia tipo GEB)</option></select>
+        <span class="field-help">Cada tipo calcula por su cuenta, con sus propios parámetros, estructuras y resultados.</span></label>
+      <label class="field-group full" id="np-serie-g" hidden><span class="field-label">Serie de torres</span><select class="select" id="np-serie"><option value="sencillo">Circuito sencillo (A, B, C, D)</option><option value="doble">Doble circuito (2A, 2B, 2C, 2D)</option><option value="postes">Postes doble circuito (PS, PA, PT)</option></select></label>
       <label class="field-group"><span class="field-label">Departamento</span><select class="select" id="np-dep"><option>Huila</option></select></label>
       <label class="field-group"><span class="field-label">Municipio</span><select class="select" id="np-mun">${muni.map((x) => `<option ${x === 'Neiva' ? 'selected' : ''}>${h(x)}</option>`).join('')}</select></label>
       <label class="field-group full"><span class="field-label">¿Qué tipo de coordenadas tiene?</span><select class="select" id="np-sis">${sist.sistemas.map((s) => `<option value="${s.codigo}">${h(s.nombre)}</option>`).join('')}<option value="DESCONOCIDO">No sé — que la app lo identifique al importar</option></select><span class="field-help">Se puede cambiar en cada importación. Los cálculos internos usan MAGNA-SIRGAS Origen Nacional.</span></label>
@@ -206,14 +223,16 @@ export function instalarGeo(C) {
       <p class="small muted full" style="margin:0">El proyecto nuevo empieza sin estructuras ni cálculo. El proyecto actual queda guardado con todo lo suyo.</p></div>`,
     '<button class="btn" data-x>Cancelar</button><button class="btn btn-primary" data-ok>Crear proyecto</button>');
     $('[data-x]', m.root).onclick = m.cerrar;
+    $('#np-tipo').onchange = () => { $('#np-serie-g').hidden = !$('#np-tipo').value.startsWith('AT'); };
     $('[data-ok]', m.root).onclick = async () => {
       const nombre = $('#np-nombre').value.trim(); if (!nombre) return toast('Escriba un nombre.', 'warn');
+      const tipo = $('#np-tipo').value, serie = $('#np-serie').value;
       const sel = $('#np-sis');
       const meta = { departamento: $('#np-dep').value, municipio: $('#np-mun').value, sistema: sel.value, sistemaNombre: sel.selectedOptions[0].textContent };
       if (['WGS84', 'MAGNA_GEO', 'ORIGEN_NACIONAL'].includes(sel.value) || sel.value.startsWith('GK_') || sel.value.startsWith('UTM')) meta.sisEntrada = sel.value;
       const copiar = $('#np-copiar').checked; m.cerrar();
-      await crearProyecto({ nombre, meta, copiarParametros: copiar });
-      toast('Proyecto creado. Registre o importe sus estructuras.', 'success');
+      await crearProyecto({ nombre, meta, copiarParametros: copiar, tipo, serie });
+      toast(tipo.startsWith('AT') ? `Proyecto de alta tensión ${tipo.slice(2)} kV creado. Registre las torres: la familia sale sola del ángulo o la elige en la tabla.` : 'Proyecto creado. Registre o importe sus estructuras.', 'success');
       C.ir('datos', true);
     };
   }
@@ -355,7 +374,8 @@ export function instalarGeo(C) {
   const sisEntrada = () => S.meta.sisEntrada || SIS_DEF;
   function siguienteNombre() {
     const ult = S.apoyos[S.apoyos.length - 1];
-    if (!ult) return 'AP-001';
+    const pref = tramoActivo(S)?.prefijo || 'AP-';
+    if (!ult || ult.compartida) return nombreUnico(`${pref}001`); // tramo nuevo o derivación recién creada
     const m = String(ult.nombre).match(/^(.*?)(\d+)(\D*)$/);
     if (!m) return nombreUnico(`AP-${String(S.apoyos.length + 1).padStart(3, '0')}`);
     return nombreUnico(`${m[1]}${String(+m[2] + 1).padStart(m[2].length, '0')}${m[3]}`);
@@ -374,11 +394,12 @@ export function instalarGeo(C) {
   function vistaEstructuras() {
     const herr = [['mover', '✥ Mover', 'Arrastrar y seleccionar estructuras'], ['insertar', '⊕ Insertar', 'Clic sobre un vano para insertar una estructura'], ['agregar', '＋ Nueva', 'Clic en el mapa para agregar una estructura al final'], ['medir', '📏 Medir', 'Medir distancia geodésica']];
     return `<div class="page-head" style="margin-bottom:12px"><div><h1>Estructuras y mapa</h1><p>Registre cada estructura con sus coordenadas: se agrega a la tabla y se dibuja en el mapa al instante. Edite en la tabla o arrastre en el mapa; todo queda sincronizado.</p></div>
-      <div class="actions"><button class="btn btn-primary" id="dm-perfil" title="Cotas Z y perfil del terreno desde Google o un modelo de elevación gratuito">⛰ Perfil del terreno</button><button class="btn btn-primary" id="dm-topo" title="Subir la topografía (shapefile): malla de puntos DEM o curvas de nivel. Reemplaza las cotas de Google/SRTM">🗺 Subir topografía</button><button class="btn" data-act="importar">⇪ Importar archivo</button><button class="btn" id="dm-pegar">⎘ Pegar varias</button><button class="btn" id="m-kmz">⇩ KMZ</button><button class="btn" data-act="kml3d" title="Diseño 3D para Google Earth (requiere cálculo)">⇩ Google Earth 3D</button><button class="btn" data-act="cad-dxf" title="Planta y 3D para AutoCAD (requiere cálculo)">⇩ DXF planta+3D</button><button class="btn" id="m-html" title="Mapa satelital en un solo archivo HTML (Folium/Leaflet, gratis)">⇩ Mapa HTML</button></div></div>
+      <div class="actions"><button class="btn btn-primary" id="dm-perfil" title="Cotas Z y perfil del terreno desde Google o un modelo de elevación gratuito">⛰ Perfil del terreno</button><button class="btn btn-primary" id="dm-topo" title="Subir la topografía (shapefile): malla de puntos DEM o curvas de nivel. Reemplaza las cotas de Google/SRTM">🗺 Subir topografía</button><button class="btn" data-act="importar" title="Estructuras del DISEÑO desde Excel, CSV, KML/KMZ o topografía">⇪ Importar archivo</button><button class="btn" id="dm-infra-subir" title="KMZ/KML de redes, postes o predios EXISTENTES: solo se ven en el mapa (se encienden y apagan como en Google Earth); no son estructuras del diseño ni sacan perfil">🗂 Subir KMZ/KML existente</button><button class="btn" id="dm-pegar">⎘ Pegar varias</button><button class="btn" id="m-kmz">⇩ KMZ</button><button class="btn" data-act="kml3d" title="Diseño 3D para Google Earth (requiere cálculo)">⇩ Google Earth 3D</button><button class="btn" data-act="cad-dxf" title="Planta y 3D para AutoCAD (requiere cálculo)">⇩ DXF planta+3D</button><button class="btn" id="m-html" title="Mapa satelital en un solo archivo HTML (Folium/Leaflet, gratis)">⇩ Mapa HTML</button></div></div>
       <div class="dm-layout">
         <div class="dm-izq">
+          ${tarjetaTramos()}
           <div class="card dm-form-card">
-            <div class="dm-masiva"><div><b>📥 Registro masivo</b><span class="small muted"> · Excel con columnas <b>Name</b>, <b>Latitud</b>, <b>Longitud</b>. Se registran como poste de 14 m · 750 kgf.</span></div>
+            <div class="dm-masiva"><div><b>📥 Registro masivo</b><span class="small muted"> · Excel con columnas <b>Name</b>, <b>Latitud</b>, <b>Longitud</b>. ${esAT(S) ? 'Se registran con torre automática (por ángulo).' : 'Se registran como poste de 14 m · 750 kgf.'}</span></div>
               <div class="actions"><button type="button" class="btn btn-primary btn-small" id="f-excel-btn">📥 Cargar estructuras desde Excel</button><button type="button" class="btn btn-small btn-soft" id="f-excel-plantilla">⇩ Plantilla</button></div>
               <input type="file" id="f-excel" accept=".xlsx,.xlsm,.xls,.csv" hidden></div>
             <div class="section-head"><h2>Registrar estructura</h2>
@@ -388,11 +409,14 @@ export function instalarGeo(C) {
               <label class="field-group"><span class="field-label" id="f-e1">Latitud</span><input class="input" name="u" placeholder="2.927222 o 2°55'38&quot;N" required></label>
               <label class="field-group"><span class="field-label" id="f-e2">Longitud</span><input class="input" name="v" placeholder="-75.281944 o 75°16'55&quot;W" required></label>
               <label class="field-group"><span class="field-label">Cota Z (m)</span><input class="input" name="z" inputmode="decimal" placeholder="opcional"></label>
-              <label class="field-group"><span class="field-label">Poste</span><select class="select" name="poste">${opcionesPoste(S.meta.posteDef ?? '')}</select></label>
+              ${esAT(S) ? `<label class="field-group"><span class="field-label">Torre ${h(nivelAT(S))} kV</span><select class="select" name="torre">${opcionesTorre(S, S.meta.torreDef ?? '', h)}</select></label>
+              <label class="field-group"><span class="field-label">Pata</span><select class="select" name="pata">${opcionesPata(S, S.meta.torreDef, 0)}</select></label>`
+    : `<label class="field-group"><span class="field-label">Poste</span><select class="select" name="poste">${opcionesPoste(S.meta.posteDef ?? '')}</select></label>`}
               <label class="field-group"><span class="field-label">Tipo</span><select class="select" name="tipo"><option value="S">Suspensión</option><option value="R" ${S.apoyos.length ? '' : 'selected'}>Retención</option></select></label>
               <button class="btn btn-primary dm-agregar" type="submit">＋ Agregar</button>
             </form>
-            <p class="small muted" style="margin:6px 0 0">Enter = agregar y seguir con la siguiente. Coordenadas en decimal o grados-minutos-segundos. La altura de amarre sale de la altura del poste; los templetes se agregan en la tabla (⚓) solo donde se necesiten.</p>
+            ${esAT(S) ? '<div class="at-form-prev" id="f-torre-prev"></div>' : ''}
+            <p class="small muted" style="margin:6px 0 0">Enter = agregar y seguir con la siguiente. Coordenadas en decimal o grados-minutos-segundos. ${esAT(S) ? 'Torre en «Auto»: la familia sale del ángulo de deflexión al calcular; la altura que cuenta es la fase más baja de la torre más su pata.' : 'La altura de amarre sale de la altura del poste; los templetes se agregan en la tabla (⚓) solo donde se necesiten.'}</p>
           </div>
           <div id="dm-avisos"></div>
           <div class="card" style="margin-top:12px"><div class="section-head"><h2>Estructuras <span class="badge" id="dm-n">${S.apoyos.length}</span></h2>
@@ -408,11 +432,123 @@ export function instalarGeo(C) {
             <div class="tool-grupo">${herr.map(([k, t, ay]) => `<button class="tool ${S.mapaModo === k ? 'active' : ''}" data-modo="${k}" title="${ay}">${t}</button>`).join('')}</div>
             <div class="tool-grupo"><button class="tool" id="m-undo" title="Deshacer (Ctrl+Z)">↶</button><button class="tool" id="m-redo" title="Rehacer (Ctrl+Y)">↷</button><button class="tool" id="m-fit" title="Ajustar vista">⤢</button>
               <label class="tool chk" title="Etiquetas"><input type="checkbox" id="m-etq" ${S.capas.etiquetas ? 'checked' : ''}> Nombres</label><label class="tool chk" title="Coordenadas"><input type="checkbox" id="m-coord" ${S.capas.coords ? 'checked' : ''}> Coord.</label>
+              <button class="tool ${infra.abierto ? 'active' : ''}" id="m-infra" title="Capas KMZ/KML de infraestructura existente (encender y apagar, como en Google Earth)">🗂 Capas <span class="badge" id="m-infra-n">${infra.capas.length}</span></button>
               <select class="select" id="m-motor" style="width:auto"><option value="leaflet">Satélite gratis</option><option value="google">Google Maps</option><option value="planta">Planta sin fondo</option></select></div>
           </div>
-          <div class="card mapa-card"><div class="mapa-cont dm-mapa" id="mapa-cont"></div></div>
+          <div class="card mapa-card"><div class="mapa-cont dm-mapa" id="mapa-cont"></div>
+            <aside class="infra-panel" id="infra-panel" ${infra.abierto ? '' : 'hidden'}></aside>
+            <input type="file" id="f-infra" accept=".kmz,.kml" multiple hidden></div>
         </div>
       </div>`;
+  }
+
+  // ------------------------------------------------------------- tramos de la red
+  function tarjetaTramos() {
+    iniciarTramos(S); volcar(S);
+    const t = tramoActivo(S), red = hayRed(S);
+    const padre = t.deriva ? tramoPorId(S, t.deriva.tramo) : null;
+    const arr = padre ? (padre.apoyos || []).find((a) => a.id === t.deriva.apoyo) : null;
+    const chips = S.tramos.map((x) => `<button class="tramo-chip ${x.id === S.tramoId ? 'on' : ''}" ${x.id === S.tramoId ? 'disabled' : `data-tramo="${h(x.id)}"`} title="${x.id === S.tramoId ? 'Tramo abierto' : 'Abrir este tramo'}"><span class="tramo-dot" style="background:${colorTramo(S, x)}"></span>${x.deriva ? '↳ ' : ''}${h(x.nombre)} <small>${(x.apoyos || []).length}</small></button>`).join('');
+    return `<div class="card tramos-card"><div class="section-head"><h3>${red ? `Red de ${S.tramos.length} tramos` : 'Tramos de la red'}</h3>
+        <div class="actions"><button class="btn btn-small btn-soft" id="tr-deriv" title="Una derivación (ramal) que sale de una estructura de un tramo; el poste de arranque es compartido y suma las cargas de los dos tramos">↳ Derivación</button><button class="btn btn-small btn-soft" id="tr-nuevo" title="Otra línea independiente, en otro sitio, dentro del mismo proyecto">＋ Red nueva</button></div></div>
+      ${red ? `<div class="tramos-lista">${chips}</div>
+      <div class="tramo-info small"><span>Abierto: <b>${h(t.nombre)}</b> · ${h(t.conductor?.nombre || `${S.proyecto.conductor?.nombre || ''} (del proyecto)`)}${padre ? ` · arranca en <b>${h(arr?.nombre || '—')}</b> de «${h(padre.nombre)}»` : ''}${t.deriva?.huerfana ? ' · <span style="color:var(--danger)">la estructura de arranque ya no existe</span>' : ''}</span>
+        <span class="actions"><button class="btn btn-small" id="tr-editar">✎ Tramo</button><button class="btn btn-small btn-peligro" id="tr-quitar">🗑 Quitar tramo</button></span></div>`
+    : '<p class="small muted" style="margin:0">Una red puede tener <b>derivaciones</b> (ramales que salen de una estructura, como las raíces) y <b>redes independientes</b> en otros sitios. Cada tramo tiene su tabla, su perfil y su cálculo; al calcular se calculan todos y en el poste compartido se suman las cargas.</p>'}</div>`;
+  }
+  const conductorOpts = (sel) => `<option value="">Igual al del proyecto (${h(S.proyecto.conductor?.nombre || '')})</option>${Object.keys(S.conductores || {}).map((k) => `<option ${sel === k ? 'selected' : ''}>${h(k)}</option>`).join('')}`;
+  const conductorDe = (v) => (v && S.conductores?.[v] ? C.clon(S.conductores[v]) : null);
+  function crearTramo(datos, primero = null) {
+    volcar(S);
+    const id = nuevoIdTramo(S);
+    S.tramos.push({ id, apoyos: primero ? [primero] : [], terreno: [], terrenoMeta: null, resultado: null, desactualizado: false, calculado: null, ...datos });
+    activar(S, id);
+    S.mapaModo = 'agregar';
+    C.marcarCambio(); C.ir('datos', true);
+  }
+  function nuevoTramo() {
+    const k = S.tramos.filter((t) => !t.deriva).length + 1;
+    const m = modal('Red nueva (independiente)', `<p class="small muted">Otra línea del mismo proyecto en otro sitio: tiene su propia tabla de estructuras, su perfil del terreno y su cálculo. Comparte los parámetros del proyecto; puede llevar otro conductor.</p>
+      <div class="grid grid-2"><label class="field-group"><span class="field-label">Nombre</span><input class="input" id="tr-n" value="Red ${k}"></label>
+      <label class="field-group"><span class="field-label">Prefijo de las estructuras</span><input class="input" id="tr-p" value="R${k}-"></label></div>
+      <label class="field-group"><span class="field-label">Conductor</span><select class="select" id="tr-c">${conductorOpts('')}</select></label>`,
+    '<button class="btn" data-x>Cancelar</button><button class="btn btn-primary" data-ok>Crear y empezar a ubicar</button>');
+    $('[data-x]', m.root).onclick = m.cerrar;
+    $('[data-ok]', m.root).onclick = () => {
+      const nombre = $('#tr-n', m.root).value.trim() || `Red ${k}`;
+      const prefijo = $('#tr-p', m.root).value.trim(), conductor = conductorDe($('#tr-c', m.root).value);
+      m.cerrar(); crearTramo({ nombre, prefijo, conductor, deriva: null });
+      toast(`«${nombre}» creada. Toque el mapa para ubicar sus estructuras (＋ Nueva está activa) o regístrelas en el formulario.`, 'success');
+    };
+  }
+  function nuevaDerivacion(i = null) {
+    volcar(S);
+    const k = S.tramos.filter((t) => t.deriva).length + 1;
+    const conApoyos = S.tramos.filter((t) => (t.apoyos || []).length);
+    if (!conApoyos.length) return toast('Primero registre las estructuras de la línea de la que sale la derivación.', 'warn');
+    const tIni = (S.apoyos.length ? S.tramoId : conApoyos[0].id);
+    const iIni = i ?? (S.sel >= 0 ? S.sel : 0);
+    const m = modal('Nueva derivación', `<p class="small muted">Un ramal que sale de una estructura existente. Esa estructura es el <b>mismo poste</b> en los dos tramos: se mueve y se edita en el tramo de origen y, al calcular, se verifica con las cargas de los dos.</p>
+      <div class="grid grid-2"><label class="field-group"><span class="field-label">Sale del tramo</span><select class="select" id="dv-t">${conApoyos.map((t) => `<option value="${h(t.id)}" ${t.id === tIni ? 'selected' : ''}>${h(t.nombre)}</option>`).join('')}</select></label>
+      <label class="field-group"><span class="field-label">En la estructura</span><select class="select" id="dv-a"></select></label>
+      <label class="field-group"><span class="field-label">Nombre de la derivación</span><input class="input" id="dv-n" value="Derivación ${k}"></label>
+      <label class="field-group"><span class="field-label">Prefijo de sus estructuras</span><input class="input" id="dv-p" value="D${k}-"></label></div>
+      <label class="field-group"><span class="field-label">Conductor</span><select class="select" id="dv-c">${conductorOpts('')}</select></label>`,
+    '<button class="btn" data-x>Cancelar</button><button class="btn btn-primary" data-ok>Crear y empezar a ubicar</button>');
+    const llenar = () => {
+      const t = tramoPorId(S, $('#dv-t', m.root).value);
+      $('#dv-a', m.root).innerHTML = (t.apoyos || []).map((a, j) => `<option value="${j}" ${t.id === tIni && j === iIni ? 'selected' : ''}>${h(a.nombre)}${a.compartida ? ' (arranque)' : ''}</option>`).join('');
+    };
+    $('#dv-t', m.root).onchange = llenar; llenar();
+    $('[data-x]', m.root).onclick = m.cerrar;
+    $('[data-ok]', m.root).onclick = () => {
+      const padre = tramoPorId(S, $('#dv-t', m.root).value), src = padre.apoyos[+$('#dv-a', m.root).value];
+      if (!src) return;
+      if (!src.id) src.id = nuevoId();
+      const nombre = $('#dv-n', m.root).value.trim() || `Derivación ${k}`;
+      const prefijo = $('#dv-p', m.root).value.trim(), conductor = conductorDe($('#dv-c', m.root).value); // antes de cerrar el modal
+      const primero = { ...C.clon(src), id: nuevoId(), tipo: 'R', bloqueado: true, compartida: { tramo: padre.id, nombre: padre.nombre } };
+      delete primero.pos_original;
+      m.cerrar();
+      crearTramo({ nombre, prefijo, conductor, deriva: { tramo: padre.id, apoyo: src.id } }, primero);
+      toast(`«${nombre}» sale de ${src.nombre}. Toque el mapa para ubicar sus estructuras (＋ Nueva está activa).`, 'success');
+    };
+  }
+  function editarTramo() {
+    const t = tramoActivo(S);
+    const m = modal(`Tramo «${t.nombre}»`, `<div class="grid grid-2"><label class="field-group"><span class="field-label">Nombre</span><input class="input" id="te-n" value="${h(t.nombre)}"></label>
+      <label class="field-group"><span class="field-label">Prefijo de las estructuras nuevas</span><input class="input" id="te-p" value="${h(t.prefijo || '')}"></label></div>
+      <label class="field-group"><span class="field-label">Conductor</span><select class="select" id="te-c">${conductorOpts(t.conductor?.nombre || '')}</select></label>
+      <p class="small muted">Los demás parámetros (hipótesis, distancias, criterios) son los del proyecto y se cambian en Parámetros.</p>`,
+    '<button class="btn" data-x>Cancelar</button><button class="btn btn-primary" data-ok>Guardar</button>');
+    $('[data-x]', m.root).onclick = m.cerrar;
+    $('[data-ok]', m.root).onclick = () => {
+      t.nombre = $('#te-n', m.root).value.trim() || t.nombre; t.prefijo = $('#te-p', m.root).value.trim();
+      t.conductor = conductorDe($('#te-c', m.root).value);
+      S.tramos.forEach((x) => { if (x.deriva?.tramo === t.id && x.apoyos?.[0]?.compartida) x.apoyos[0].compartida.nombre = t.nombre; });
+      m.cerrar(); C.marcarCambio(); C.ir('datos', true); toast('Tramo actualizado.', 'success');
+    };
+  }
+  async function quitarTramo() {
+    const t = tramoActivo(S); if (!hayRed(S)) return;
+    const hijos = S.tramos.filter((x) => x.deriva?.tramo === t.id);
+    const ok = await confirmar(`¿Quitar el tramo «${t.nombre}»?`, `<p>Se quita <b>${h(t.nombre)}</b> con sus <b>${S.apoyos.length}</b> estructuras, su perfil y su cálculo. Los demás tramos no cambian${hijos.length ? `; ${hijos.map((x) => `«${h(x.nombre)}»`).join(', ')} queda(n) como red independiente (su poste de arranque se conserva)` : ''}.</p>
+      <p class="small muted">Antes se guarda una <b>versión</b> del proyecto para poder recuperarlo (Proyectos → ⎘ Versiones).</p>`, 'Sí, quitar el tramo');
+    if (!ok) return;
+    try { if (almacen()) { await guardarServidor(); if (S.meta.id) await almacen().version(S.meta.id, `Antes de quitar el tramo ${t.nombre}`); } } catch (e) { console.warn('Versión de respaldo:', e.message); }
+    volcar(S);
+    for (const x of hijos) { x.deriva = null; const a0 = x.apoyos?.[0]; if (a0) { delete a0.compartida; a0.bloqueado = false; } }
+    S.tramos = S.tramos.filter((x) => x.id !== t.id);
+    // se abre el primero que queda, sin volcar el tramo quitado
+    const sig = S.tramos[0]; S.tramoId = sig.id;
+    S.apoyos = sig.apoyos || []; S.terreno = sig.terreno || []; S.meta.terreno = sig.terrenoMeta ?? null; S.resultado = sig.resultado || null;
+    S.desactualizado = !!sig.desactualizado; S.calculado = sig.calculado || null; S.hist = sig.hist || { pila: [], futuro: [] }; S.sel = -1; S.pagina = sig.pagina || 0;
+    C.marcarCambio(); C.ir('datos', true); toast(`Tramo «${t.nombre}» quitado.`, 'success');
+  }
+  function otrosTramos() {
+    if (!hayRed(S)) return [];
+    sincronizar(S);
+    return S.tramos.filter((t) => t.id !== S.tramoId && (t.apoyos || []).length).map((t) => ({ id: t.id, nombre: t.nombre, color: colorTramo(S, t), postes: t.apoyos }));
   }
 
   function pesoCat(a) {
@@ -438,6 +574,26 @@ export function instalarGeo(C) {
         if (e && todas) S.apoyos.forEach((a, k) => { if (k !== i && !a.estructura) { poner(a); n++; } });
         toast(e ? `${e.codigo} asignada a ${n} estructura(s)${e.tipo ? ` · tipo ${e.tipo === 'R' ? 'retención' : 'suspensión'}` : ''}.` : 'Estructura quitada.', 'success');
       }, 'estructura EH'),
+    });
+  }
+  // Torre de alta tensión para la estructura i (buscador con imágenes de los planos de familias)
+  function elegirTorre(i) {
+    abrirSelectorAT(C, i, {
+      deflexion,
+      onElegir: (cod, pata, todas, nivel) => cambiar(() => {
+        if (nivel && nivel !== nivelAT(S)) { // torre del otro nivel: el proyecto pasa a ese catálogo
+          aplicarAT(S, C.clon, nivel);
+          const cods = new Set(catalogoAT(S).map((t) => t.codigo));
+          S.apoyos.forEach((a) => { if (a.torre && !cods.has(a.torre)) a.torre = ''; });
+          toast(`Proyecto en ${nivel} kV.`, 'success');
+        }
+        const tt = torreAT(S, cod);
+        const poner = (a) => { a.torre = cod || ''; a.pata = cod ? pata : 0; if (tt) a.tipo = tt.funcion === 'S' ? 'S' : 'R'; };
+        poner(S.apoyos[i]);
+        let k = 1;
+        if (todas) S.apoyos.forEach((a, j) => { if (j !== i && !a.torre) { poner(a); k++; } });
+        toast(cod ? `${cod}${pata ? ` + pata ${String(pata).replace('.', ',')} m` : ''} asignada a ${k} estructura(s).` : `${k} estructura(s) en «Auto» (torre por ángulo).`, 'success');
+      }, 'torre AT'),
     });
   }
   function modalTempletes(i) {
@@ -498,6 +654,7 @@ export function instalarGeo(C) {
     const act = document.activeElement, foco = el.contains(act) && act.dataset.k ? { i: act.closest('tr')?.dataset.i, k: act.dataset.k } : null;
     const n = S.apoyos.length;
     $('#dm-n').textContent = n;
+    const chip = $('.tramo-chip.on small'); if (chip) chip.textContent = n;
     const bt = $('#dm-borrar-todo'); if (bt) bt.disabled = !n;
     const sinZ = S.apoyos.filter((a) => a.z == null).length;
     let total = 0; for (let k = 1; k < n; k++) { const a = S.apoyos[k - 1], b = S.apoyos[k]; if (a.E != null && b.E != null) total += Math.hypot(b.E - a.E, b.N - a.N); }
@@ -514,17 +671,23 @@ export function instalarGeo(C) {
       return { nombre: c.nombre, i0, i1 };
     }).filter((c) => c.i0 >= 0 && c.i1 >= 0);
     const ppal = S.proyecto.criterios.nombre_circuito_principal || 'Circuito 1';
+    const AT = esAT(S);
     const celdaCirc = (i) => { const en = [ppal, ...circs.filter((c) => i >= c.i0 && i <= c.i1).map((c) => c.nombre)]; return `<td class="num small" title="${h(en.join(' · '))}"><span class="badge">${en.length}</span></td>`; };
     const filas = S.apoyos.map((a, i) => {
       const prev = S.apoyos[i - 1];
       const vano = prev && prev.E != null && a.E != null ? nf(Math.hypot(a.E - prev.E, a.N - prev.N), 1) : '—';
       const bl = a.bloqueado ? 'disabled' : '';
-      return `<tr data-i="${i}" class="${i === S.sel ? 'row-actual' : ''} ${a.z == null ? 'row-warn' : ''}">
+      const hijos = a.id && hayRed(S) ? derivacionesDe(S, S.tramoId, a.id) : [];
+      return `<tr data-i="${i}" class="${i === S.sel ? 'row-actual' : ''} ${a.z == null ? 'row-warn' : ''} ${a.compartida ? 'row-compartida' : ''}">
         <td class="idx">${i + 1}</td>
-        <td><input class="name" data-k="nombre" value="${h(a.nombre)}"></td>
+        <td><div class="nombre-cel">${a.compartida ? `<span class="badge tramo-badge" title="Poste compartido: es la estructura ${h(a.nombre)} de «${h(a.compartida.nombre)}». Se mueve y se edita allá; aquí se suman las cargas de los dos tramos.">🔗</span>` : ''}<input class="name" data-k="nombre" value="${h(a.nombre)}">${hijos.map((t) => `<button class="badge tramo-badge" data-tramo="${h(t.id)}" style="border-color:${colorTramo(S, t)}" title="De aquí sale la derivación «${h(t.nombre)}» (clic para abrirla)">↳ ${h(t.nombre)}</button>`).join('')}</div></td>
         <td><input data-k="lat" value="${h(a.lat != null ? (+a.lat).toFixed(6) : '')}" title="${h(a.lat ?? '')}" ${bl}></td>
         <td><input data-k="lon" value="${h(a.lon != null ? (+a.lon).toFixed(6) : '')}" title="${h(a.lon ?? '')}" ${bl}></td>
         <td><input data-k="z" inputmode="decimal" placeholder="sin dato" value="${h(a.z ?? '')}" title="${h(a.z_fuente || '')}"></td>
+        ${AT ? (() => { const fb = faseBajaAT(S, a, i), t = torreAT(S, a.torre); const cod = a.torre || fb?.cod || torreAutoJS(S, deflexion(S.apoyos, i) ?? 0, i === 0 || i === n - 1, a.tipo === 'R'); return `<td><button class="eh-btn at-btn ${a.torre ? 'con' : ''}" data-a="torre" title="${h(t ? `${t.codigo} · ${t.descripcion} · H ${t.H} m · clic para cambiar` : `Automática por el ángulo${cod ? ` (${cod})` : ''} · clic para elegir con imágenes`)}">${cod ? `<img src="${imgTorre(S, cod)}" alt="" loading="lazy">` : ''}${a.torre ? h(a.torre) : `Auto${cod ? ` · ${h(cod)}` : ''}`}</button></td>
+        <td><select data-k="pata" ${t && !t.patas ? 'disabled' : ''}>${opcionesPata(S, a.torre || fb?.cod, a.pata || 0)}</select></td>
+        <td class="num muted small" title="Fase más baja de la torre + pata (gobierna la distancia al terreno)">${fb ? (fb.auto ? `<i>${nf(fb.valor, 2)}</i>` : nf(fb.valor, 2)) : '—'}</td>
+        <td><select data-k="tipo" title="En «Auto», Ret. en tangente da una torre de retención (anticascada)"><option value="S" ${a.tipo !== 'R' ? 'selected' : ''}>Susp.</option><option value="R" ${a.tipo === 'R' ? 'selected' : ''}>Ret.</option></select></td>`; })() : `
         <td><input data-k="poste_altura" inputmode="decimal" placeholder="—" value="${h(a.poste_altura ?? '')}"></td>
         <td><input data-k="poste_rotura" inputmode="decimal" placeholder="—" value="${h(a.poste_rotura ?? '')}"></td>
         <td><input data-k="poste_peso" inputmode="decimal" placeholder="${h(pesoCat(a) ?? '—')}" value="${h(a.poste_peso ?? '')}" title="Vacío = peso de catálogo"></td>
@@ -532,17 +695,22 @@ export function instalarGeo(C) {
         <td><select data-k="tipo"><option value="S" ${a.tipo !== 'R' ? 'selected' : ''}>Susp.</option><option value="R" ${a.tipo === 'R' ? 'selected' : ''}>Ret.</option></select></td>
         <td><button class="eh-btn ${a.estructura ? 'con' : ''}" data-a="eh" title="${h(a.estructura ? `${a.estructura} · clic para cambiar` : 'Elegir la estructura normalizada de Electrohuila')}">${a.estructura ? h(String(a.estructura).replace(/^EH[-–\s]*/i, '')) : 'Elegir…'}</button></td>
         <td><button class="tpl ${(a.templetes || []).length ? 'con' : ''}" data-a="tpl" title="Templetes de esta estructura">${(a.templetes || []).reduce((s, t) => s + (+t.cantidad || 0), 0) ? `⚓ ${(a.templetes || []).reduce((s, t) => s + (+t.cantidad || 0), 0)}` : '＋'}</button></td>
-        ${circs.length ? celdaCirc(i) : ''}<td class="num muted small">${vano}</td>
-        <td class="dm-acc"><button class="del" data-a="sube" title="Mover antes" ${i === 0 ? 'disabled' : ''}>↑</button><button class="del" data-a="baja" title="Mover después" ${i === n - 1 ? 'disabled' : ''}>↓</button><button class="del" data-a="bloq" title="${a.bloqueado ? 'Desbloquear' : 'Bloquear coordenadas'}">${a.bloqueado ? '🔒' : '🔓'}</button><button class="del" data-a="del" title="Eliminar" ${bl}>✕</button>${a.pos_original ? '<button class="del" data-a="rest" title="Volver a la posición original (antes de moverla en el mapa)">↺</button>' : ''}</td></tr>`;
+        ${circs.length ? celdaCirc(i) : ''}`}<td class="num muted small">${vano}</td>
+        <td class="dm-acc">${a.compartida ? `<button class="del" data-tramo="${h(a.compartida.tramo)}" title="Abrir «${h(a.compartida.nombre)}», donde se edita este poste">🔗 ${h(a.compartida.nombre)}</button>` : `<button class="del" data-a="deriv" title="Nueva derivación (ramal) desde esta estructura">↳</button><button class="del" data-a="sube" title="Mover antes" ${i === 0 || S.apoyos[i - 1]?.compartida ? 'disabled' : ''}>↑</button>`}${a.compartida ? '' : `<button class="del" data-a="baja" title="Mover después" ${i === n - 1 ? 'disabled' : ''}>↓</button><button class="del" data-a="bloq" title="${a.bloqueado ? 'Desbloquear' : 'Bloquear coordenadas'}">${a.bloqueado ? '🔒' : '🔓'}</button><button class="del" data-a="del" title="Eliminar" ${bl}>✕</button>${a.pos_original ? '<button class="del" data-a="rest" title="Volver a la posición original (antes de moverla en el mapa)">↺</button>' : ''}`}</td></tr>`;
     }).join('');
-    el.innerHTML = `<div class="table-wrap dm-tabla-wrap"><table class="grid-edit"><thead><tr><th>#</th><th>NO. CIRCUITO</th><th>Latitud</th><th>Longitud</th><th>Cota Z (m)</th><th title="Altura total del poste">Poste (m)</th><th title="Carga de rotura del poste">Rotura (kgf)</th><th>Peso (kg)</th><th title="Calculada desde el poste">Amarre (m)</th><th>Tipo</th><th title="Estructura normalizada de Electrohuila">Estructura EH</th><th>Templetes</th>${circs.length ? '<th title="Circuitos que lleva la estructura (Parámetros → Circuitos)">Circ.</th>' : ''}<th>Vano (m)</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>`;
+    el.innerHTML = `<div class="table-wrap dm-tabla-wrap"><table class="grid-edit"><thead><tr><th>#</th><th>${AT ? 'Torre N.º' : 'NO. CIRCUITO'}</th><th>Latitud</th><th>Longitud</th><th>Cota Z (m)</th>${AT ? `<th title="Torre del catálogo ${h(nivelAT(S))} kV («Auto» = por el ángulo de deflexión)">Torre</th><th title="Pata de extensión">Pata</th><th title="Fase más baja + pata">Fase baja (m)</th><th>Tipo</th>` : `<th title="Altura total del poste">Poste (m)</th><th title="Carga de rotura del poste">Rotura (kgf)</th><th>Peso (kg)</th><th title="Calculada desde el poste">Amarre (m)</th><th>Tipo</th><th title="Estructura normalizada de Electrohuila">Estructura EH</th><th>Templetes</th>${circs.length ? '<th title="Circuitos que lleva la estructura (Parámetros → Circuitos)">Circ.</th>' : ''}`}<th>Vano (m)</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>`;
+    // poste de arranque de una derivación: se edita en su tramo de origen (aquí solo la estructura EH propia)
+    $$('tr.row-compartida [data-k], tr.row-compartida [data-a="torre"], tr.row-compartida [data-a="tpl"]', el).forEach((x) => { x.disabled = true; });
+    $$('[data-tramo]', el).forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); C.cambiarTramo(b.dataset.tramo); });
     $$('input[data-k], select[data-k]', el).forEach((inp) => inp.addEventListener('change', () => editarCampo(+inp.closest('tr').dataset.i, inp.dataset.k, inp.value)));
     $$('tbody tr', el).forEach((tr) => tr.addEventListener('focusin', () => seleccionar(+tr.dataset.i, true, false)));
     $$('[data-a]', el).forEach((b) => b.onclick = () => {
       const i = +b.closest('tr').dataset.i;
       if (b.dataset.a === 'del') return eliminar(i);
+      if (b.dataset.a === 'deriv') return nuevaDerivacion(i);
       if (b.dataset.a === 'tpl') return modalTempletes(i);
       if (b.dataset.a === 'eh') return elegirEstructura(i);
+      if (b.dataset.a === 'torre') return elegirTorre(i);
       if (b.dataset.a === 'rest') return restaurarPosicion(i);
       if (b.dataset.a === 'bloq') return cambiar(() => { S.apoyos[i].bloqueado = !S.apoyos[i].bloqueado; }, 'bloqueo');
       const j = b.dataset.a === 'sube' ? i - 1 : i + 1;
@@ -571,6 +739,14 @@ export function instalarGeo(C) {
       f.u.placeholder = geo ? "2.927222 o 2°55'38\"N" : 'p. ej. 4746440.15'; f.v.placeholder = geo ? "-75.281944 o 75°16'55\"W" : 'p. ej. 1881726.85';
     };
     sel.onchange = () => { S.meta.sisEntrada = sel.value; C.guardar(); ejes(); };
+    const prevTorre = () => {
+      const el = $('#f-torre-prev', vc); if (!el) return;
+      const t = torreAT(S, f.torre.value);
+      el.innerHTML = t ? `<img src="${imgTorre(S, t.codigo)}" alt="${h(t.codigo)}" title="Ver grande"><span><b>${h(t.codigo)}</b> · ${h(t.descripcion)} · H ${nf(t.H, 1)} m · fase baja ${nf(t.fase_baja, 1)} m · ángulo hasta ${nf(t.ang_max)}°</span>`
+        : '<span>Torre automática: la familia sale del ángulo de deflexión al calcular. En la tabla, el botón de cada estructura abre el buscador con las imágenes de las torres.</span>';
+      const im = $('img', el); if (im) im.onclick = () => { const m = modal(t.codigo, `<div style="text-align:center;background:#fff"><img src="${imgTorre(S, t.codigo)}" style="max-width:100%;max-height:70vh"></div>`, '<button class="btn" data-x>Cerrar</button>'); $('[data-x]', m.root).onclick = m.cerrar; };
+    };
+    if (f.torre) { f.torre.onchange = () => { f.pata.innerHTML = opcionesPata(S, f.torre.value, f.pata.value); prevTorre(); }; prevTorre(); }
     ejes();
     f.onsubmit = async (e) => {
       e.preventDefault();
@@ -579,7 +755,7 @@ export function instalarGeo(C) {
         const nuevo = await crearEstructura(d, sel.value);
         cambiar(() => { S.apoyos.push(nuevo); S.sel = S.apoyos.length - 1; }, 'agregar');
         planta?.ajustar?.(); // muestra toda la línea con la nueva estructura
-        S.meta.posteDef = f.poste.value; C.guardar();
+        if (f.poste) S.meta.posteDef = f.poste.value; if (f.torre) S.meta.torreDef = f.torre.value; C.guardar();
         f.nombre.value = siguienteNombre(); f.u.value = ''; f.v.value = ''; f.z.value = ''; f.tipo.value = 'S';
         f.u.focus();
         toast(`${nuevo.nombre} registrada y dibujada en el mapa.`, 'success');
@@ -598,6 +774,14 @@ export function instalarGeo(C) {
     if (Number.isNaN(alt)) throw new Error(`Altura no numérica: «${d.altura}»`);
     const nombre = String(d.nombre || '').trim() || siguienteNombre();
     if (S.apoyos.some((a) => String(a.nombre) === nombre) || base?.has(nombre)) throw new Error(`Ya existe la estructura «${nombre}».`);
+    if (esAT(S)) {
+      const tor = String(d.torre ?? '').trim().toUpperCase(), pata = num(d.pata ?? '') || 0;
+      if (tor && !torreAT(S, tor)) throw new Error(`${nombre}: la torre «${tor}» no existe en el catálogo ${nivelAT(S)} kV.`);
+      return { id: nuevoId(), nombre, lat: +q.lat.toFixed(9), lon: +q.lon.toFixed(9), E: +q.E.toFixed(4), N: +q.N.toFixed(4),
+        z: z ?? null, z_fuente: z != null ? 'manual' : null, altura: null, torre: tor, pata: Number.isNaN(pata) ? 0 : pata,
+        tipo: String(d.tipo || 'S').toUpperCase().startsWith('R') ? 'R' : 'S', bloqueado: false,
+        orig: { sistema, u: String(d.u).trim(), v: String(d.v).trim(), nota: 'registrada en la tabla' } };
+    }
     return { id: nuevoId(), nombre, lat: +q.lat.toFixed(9), lon: +q.lon.toFixed(9), E: +q.E.toFixed(4), N: +q.N.toFixed(4),
       z: z ?? null, z_fuente: z != null ? 'manual' : null, altura: pL ? null : (alt ?? null),
       poste_altura: pL ?? null, poste_rotura: pR ?? null, poste_peso: pP ?? null, templetes: [], tipo: String(d.tipo || 'S').toUpperCase().startsWith('R') ? 'R' : 'S',
@@ -606,7 +790,7 @@ export function instalarGeo(C) {
   function pegarVarias() {
     const sis = sisEntrada();
     const m = modal('Pegar varias estructuras',
-      `<p class="muted small">Copie las filas desde Excel y péguelas. Columnas: <b>Estructura, ${['WGS84', 'MAGNA_GEO'].includes(sis) ? 'Latitud, Longitud' : 'Este, Norte'}</b> [, Cota Z] [, Altura poste (m)] [, Carga rotura (kgf)] [, Peso (kg)] [, Tipo R/S]. Sistema: el elegido en «Registrar estructura». Se agregan al final.</p>
+      `<p class="muted small">Copie las filas desde Excel y péguelas. Columnas: <b>Estructura, ${['WGS84', 'MAGNA_GEO'].includes(sis) ? 'Latitud, Longitud' : 'Este, Norte'}</b> [, Cota Z] ${esAT(S) ? '[, Torre (p. ej. A3; vacío = automática)] [, Pata (m)]' : '[, Altura poste (m)] [, Carga rotura (kgf)] [, Peso (kg)] [, Tipo R/S]'}. Sistema: el elegido en «Registrar estructura». Se agregan al final.</p>
        <textarea class="textarea" id="dm-txt" placeholder="AP-001\t2.927222\t-75.281944\t440.2\t12\t750\t\tR\nAP-002\t2.928100\t-75.281000\t441.0\t12\t510\t\tS"></textarea>`,
       '<button class="btn" data-x>Cancelar</button><button class="btn btn-primary" data-ok>Agregar</button>');
     $('[data-x]', m.root).onclick = m.cerrar;
@@ -618,7 +802,7 @@ export function instalarGeo(C) {
       for (const [k, l] of lineas.entries()) {
         const c = sep(l);
         if (k === 0 && /estructura|poste|nombre|apoyo/i.test(c[0]) && Number.isNaN(num(c[1]))) continue; // encabezado
-        try { const p = await crearEstructura({ nombre: c[0], u: c[1], v: c[2], z: c[3] ?? '', poste_altura: c[4] ?? '', poste_rotura: c[5] ?? '', poste_peso: c[6] ?? '', tipo: c[7] || 'S' }, sis, usados); usados.add(p.nombre); nuevos.push(p); }
+        try { const p = await crearEstructura(esAT(S) ? { nombre: c[0], u: c[1], v: c[2], z: c[3] ?? '', torre: c[4] ?? '', pata: c[5] ?? '' } : { nombre: c[0], u: c[1], v: c[2], z: c[3] ?? '', poste_altura: c[4] ?? '', poste_rotura: c[5] ?? '', poste_peso: c[6] ?? '', tipo: c[7] || 'S' }, sis, usados); usados.add(p.nombre); nuevos.push(p); }
         catch (e) { errores.push(`Fila ${k + 1}: ${e.message}`); }
       }
       if (!nuevos.length) return toast(errores[0] || 'No se reconocieron filas.', 'warn');
@@ -764,7 +948,7 @@ export function instalarGeo(C) {
     }, 'perfil desde la topografía');
     const falta = faltan.length - completadas;
     toast(`Perfil de topografía listo: ${ev.detalle}. ${n} cota(s) Z de estructuras${prot ? `, ${prot} conservadas` : ''}${completadas ? `. ${completadas} punto(s) fuera de la topografía se completaron con el mapa` : ''}${falta ? `. ${falta} punto(s) quedaron sin cota` : ''}${sinZ ? ` (${sinZ} estructura(s) conservan su cota anterior: revísela(s))` : ''}.`, falta || sinZ ? 'warn' : 'success');
-    const listos = S.apoyos.every((a) => a.poste_altura || a.altura != null);
+    const listos = esAT(S) || S.apoyos.every((a) => a.poste_altura || a.altura != null);
     if (listos) await C.calcular({ irA: 'perfil' });
   }
 
@@ -795,7 +979,7 @@ export function instalarGeo(C) {
     }, 'perfil del terreno');
     toast(topoConservada ? `Se conservó el perfil de topografía; ${n} cota(s) Z sin topografía se llenaron con el mapa. Para usar el perfil del mapa marque «Reemplazar también las cotas de topografía o escritas a mano».`
       : `Perfil listo: ${r.muestras.length} puntos (${FUENTES[usada]}). ${n} cota(s) Z actualizadas${prot ? `, ${prot} de topografía conservadas${n ? '' : ' (para usar las del mapa marque «Reemplazar también las cotas de topografía o escritas a mano»)'}` : ''}.`, 'success');
-    const listos = S.apoyos.every((a) => a.poste_altura || a.altura != null);
+    const listos = esAT(S) || S.apoyos.every((a) => a.poste_altura || a.altura != null);
     if (listos) await C.calcular({ irA: 'perfil' });
     else toast('Asigne el poste a cada estructura para calcular el plantillado.', 'warn');
   }
@@ -823,13 +1007,14 @@ export function instalarGeo(C) {
       <p class="small muted" style="margin:0 0 8px">Columnas usadas: Name = «${h(r.columnas_usadas.nombre)}», Latitud = «${h(r.columnas_usadas.lat)}», Longitud = «${h(r.columnas_usadas.lon)}».</p>
       <div class="table-wrap" style="max-height:300px"><table><thead><tr><th>Fila</th><th>Name</th><th>Latitud</th><th>Longitud</th><th>Revisión</th></tr></thead><tbody>${filasHtml}</tbody></table></div>
       <div class="form-grid" style="margin-top:12px">
-        <label class="field-group"><span class="field-label">Poste para todas (valor por defecto)</span><select class="select" id="cx-poste">${cat.map((p, k) => `<option value="${k}" ${k === kDef ? 'selected' : ''}>${h(p.nombre)}</option>`).join('')}</select><span class="field-help">Altura 14 m · resistencia 750 kgf. Se puede cambiar luego por estructura en la tabla.</span></label>
+        ${esAT(S) ? `<label class="field-group"><span class="field-label">Torre para todas</span><select class="select" id="cx-torre">${opcionesTorre(S, '', h)}</select><span class="field-help">«Auto»: la familia sale del ángulo al calcular. Se cambia luego por estructura.</span></label>` : `<label class="field-group"><span class="field-label">Poste para todas (valor por defecto)</span><select class="select" id="cx-poste">${cat.map((p, k) => `<option value="${k}" ${k === kDef ? 'selected' : ''}>${h(p.nombre)}</option>`).join('')}</select><span class="field-help">Altura 14 m · resistencia 750 kgf. Se puede cambiar luego por estructura en la tabla.</span></label>`}
         <label class="field-group"><span class="field-label">¿Qué hacer con las ${S.apoyos.length} estructura(s) actuales?</span><select class="select" id="cx-modo"><option value="agregar">Agregar al final</option><option value="reemplazar" ${S.apoyos.length ? '' : 'selected'}>Reemplazarlas</option></select></label>
       </div>`,
       `<button class="btn" data-x>Cancelar</button><button class="btn btn-primary" data-ok ${r.validas ? '' : 'disabled'}>Registrar ${r.validas} estructura(s)</button>`);
     $('[data-x]', m.root).onclick = m.cerrar;
     $('[data-ok]', m.root).onclick = async () => {
-      const p = cat[+$('#cx-poste', m.root).value] || { altura: 14, rotura: 750, peso: null };
+      const AT = esAT(S), torreTodas = AT ? $('#cx-torre', m.root).value : '';
+      const p = AT ? { altura: null, rotura: null } : (cat[+$('#cx-poste', m.root).value] || { altura: 14, rotura: 750, peso: null });
       const reemplazar = $('#cx-modo', m.root).value === 'reemplazar';
       const validas = r.filas.filter((f) => !f.errores.length);
       try {
@@ -840,7 +1025,7 @@ export function instalarGeo(C) {
           const q = t.puntos[k];
           return { id: nuevoId(), nombre: f.nombre, lat: +q.lat.toFixed(9), lon: +q.lon.toFixed(9), E: +q.E.toFixed(4), N: +q.N.toFixed(4),
             z: null, z_fuente: null, altura: null, poste_altura: p.altura, poste_rotura: p.rotura, poste_peso: null, templetes: [],
-            tipo: 'S', estructura: 'poste', bloqueado: false, orig: { sistema: 'WGS84', u: String(f.lat), v: String(f.lon), nota: `Excel ${archivo.name}, fila ${f.fila}` } };
+            tipo: 'S', ...(AT ? { torre: torreTodas, pata: 0 } : { estructura: 'poste' }), bloqueado: false, orig: { sistema: 'WGS84', u: String(f.lat), v: String(f.lon), nota: `Excel ${archivo.name}, fila ${f.fila}` } };
         });
         m.cerrar();
         cambiar(() => {
@@ -864,6 +1049,7 @@ export function instalarGeo(C) {
       onAdd: (pt) => agregarPoste(pt),
       onMedir: async (a, b) => medir(a, b),
       onAviso: (t) => toast(t, 'warn'),
+      onTramo: (id) => C.cambiarTramo(id),
     };
     const sel = $('#m-motor', vc);
     const clave = S.config?.google_maps_key;
@@ -883,7 +1069,8 @@ export function instalarGeo(C) {
         try { cargando('Cargando mapa satelital gratuito…'); await cargarLeaflet(); cargando(''); planta = new PlantaLeaflet(cont, op); }
         catch (e) { cargando(''); toast(e.message, 'warn'); sel.value = 'planta'; return montar('planta'); }
       } else planta = new PlantaSVG(cont, op);
-      planta.setModo(S.mapaModo); planta.setCapas(S.capas); planta.setPostes(S.apoyos, S.sel, true);
+      planta.setModo(S.mapaModo); planta.setCapas(S.capas); planta.setOtros?.(otrosTramos()); planta.setPostes(S.apoyos, S.sel, true);
+      dibujarInfra(); encuadrarInfraSiNoHayLinea();
     }
     sel.onchange = () => { try { localStorage.setItem('cm-mapa', sel.value); } catch { /* */ } montar(sel.value); };
     $$('[data-modo]', vc).forEach((b) => b.onclick = () => {
@@ -895,7 +1082,10 @@ export function instalarGeo(C) {
     $('#m-kmz', vc).onclick = () => C.exportar('kmz');
     $('#m-html', vc).onclick = () => C.exportar('html');
     $('#dm-pegar', vc).onclick = pegarVarias;
+    enlazarInfra(vc);
     $('#dm-borrar-todo', vc).onclick = eliminarTodas;
+    $('#tr-nuevo', vc).onclick = nuevoTramo; $('#tr-deriv', vc).onclick = () => nuevaDerivacion();
+    if ($('#tr-editar', vc)) { $('#tr-editar', vc).onclick = editarTramo; $('#tr-quitar', vc).onclick = quitarTramo; }
     $('#f-excel-btn', vc).onclick = () => $('#f-excel', vc).click();
     $('#f-excel', vc).onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) cargarExcelEstructuras(f); };
     $('#f-excel-plantilla', vc).onclick = async () => {
@@ -908,10 +1098,151 @@ export function instalarGeo(C) {
     $('#dm-topo', vc).onclick = () => $('#f-curvas', vc).click();
     $('#f-curvas', vc).onchange = (e) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) modalCurvas(fs); };
     pintarTabla();
-    await Promise.all([prepararFormulario(vc), montar(preferido)]);
+    await Promise.all([prepararFormulario(vc), montar(preferido), cargarInfra()]);
   }
 
-  function pintarPlanta() { planta?.setPostes(S.apoyos, S.sel); }
+  // ======================================================= capas KMZ/KML de infraestructura existente
+  // Se suben aparte de las estructuras del diseño: solo se dibujan (no se calculan ni sacan perfil).
+  // Se guardan con el proyecto (servidor o este dispositivo); qué está encendido lo recuerda cada equipo.
+  function guardarUiInfra() { try { localStorage.setItem('cm-infra-ui', JSON.stringify({ nombres: infra.nombres, abierto: infra.abierto })); } catch { /* */ } }
+  async function cargarInfra(forzar = false) {
+    const pid = S.meta.id || null;
+    if (!forzar && infra.pid === pid) { pintarInfra(); dibujarInfra(); return; }
+    infra.pid = pid; infra.capas = [];
+    if (pid && almacen()?.capas) {
+      try { infra.capas = (await almacen().capas(pid)).map((c) => ({ ...c, vis: leerVisibilidad(c) })); }
+      catch (e) { console.warn('Capas KMZ/KML:', e.message); }
+    }
+    pintarInfra(); dibujarInfra(); encuadrarInfraSiNoHayLinea();
+  }
+  function dibujarInfra() { planta?.setInfra?.(infra.capas, { nombres: infra.nombres }); }
+  function encuadrarInfraSiNoHayLinea() { // proyecto sin estructuras: el mapa se abre sobre las capas
+    if (hayGeo() || !infra.capas.length) return;
+    const bs = infra.capas.map((c) => c.bbox).filter(Boolean);
+    planta?.enfocarInfra?.([Math.min(...bs.map((b) => b[0])), Math.min(...bs.map((b) => b[1])), Math.max(...bs.map((b) => b[2])), Math.max(...bs.map((b) => b[3]))]);
+  }
+  function cuentaNodos(capa) {
+    if (capa._cnt) return capa._cnt;
+    const cnt = new Map();
+    const rec = (n) => { const v = n.e != null ? 1 : (n.h || []).reduce((a, x) => a + rec(x), 0); cnt.set(n.i, v); return v; };
+    rec(capa.arbol); capa._cnt = cnt; return cnt;
+  }
+  const ICONO_GEOM = { p: '📍', l: '〰', a: '⬠' };
+  const plural = (n, uno, varios) => `${n.toLocaleString('es-CO')} ${n === 1 ? uno : varios}`;
+  const resumenCuenta = (cu = {}, sep) => [cu.p && plural(cu.p, 'punto', 'puntos'), cu.l && plural(cu.l, 'línea', 'líneas'), cu.a && plural(cu.a, 'polígono', 'polígonos')].filter(Boolean).join(sep);
+  function filaNodo(capa, n, nivel) {
+    const hoja = n.e != null;
+    const abierto = capa.vis.abiertos.has(n.i);
+    const on = !capa.vis.ocultos.has(n.i);
+    const e = hoja ? capa.elementos[n.e] : null;
+    const ico = hoja ? (ICONO_GEOM[e.g[0].k] || '•') : '📁';
+    const cnt = hoja ? '' : `<span class="infra-n">${cuentaNodos(capa).get(n.i)}</span>`;
+    let html = `<div class="infra-fila${on ? '' : ' off'}" style="padding-left:${8 + nivel * 14}px" data-c="${h(capa.id)}" data-n="${n.i}">
+      ${hoja ? '<span class="infra-tg"></span>' : `<button class="infra-tg" data-a="abrir" title="${abierto ? 'Contraer' : 'Expandir'}">${abierto ? '▾' : '▸'}</button>`}
+      <input type="checkbox" data-a="ver" ${on ? 'checked' : ''} title="Encender / apagar">
+      <span class="infra-nom" ${hoja ? 'data-a="ir" title="Ver en el mapa"' : 'data-a="abrir"'}>${ico} ${h(n.n)}</span>${cnt}</div>`;
+    if (!hoja && abierto) {
+      const hs = n.h || [], max = 300;
+      html += hs.slice(0, max).map((x) => filaNodo(capa, x, nivel + 1)).join('');
+      if (hs.length > max) html += `<div class="infra-fila muted small" style="padding-left:${22 + (nivel + 1) * 14}px">… y ${hs.length - max} más (se ven en el mapa)</div>`;
+    }
+    return html;
+  }
+  function pintarInfra() {
+    const el = $('#infra-panel'); if (!el) return;
+    const nb = $('#m-infra-n'); if (nb) nb.textContent = infra.capas.length;
+    const capas = infra.capas.map((c) => {
+      const abierto = c.vis.abiertos.has(0);
+      const cu = c.cuenta || {};
+      const det = resumenCuenta(cu, ' · ');
+      return `<div class="infra-capa${c.vis.on ? '' : ' off'}">
+        <div class="infra-fila infra-raiz" data-c="${h(c.id)}" data-n="0">
+          <button class="infra-tg" data-a="abrir">${abierto ? '▾' : '▸'}</button>
+          <input type="checkbox" data-a="capa" ${c.vis.on ? 'checked' : ''} title="Encender / apagar toda la capa">
+          <span class="infra-nom" data-a="abrir" title="${h(c.archivo || '')}">🗺 ${h(c.nombre)}</span>
+          <button class="infra-acc" data-a="zoom" title="Acercar a la capa">⤢</button><button class="infra-acc" data-a="borrar" title="Quitar la capa del proyecto">✕</button></div>
+        ${abierto ? `<div class="small muted infra-det">${h(det)}</div>${(c.arbol.h || []).map((n) => filaNodo(c, n, 1)).join('')}` : ''}</div>`;
+    }).join('');
+    el.innerHTML = `<div class="infra-cab"><b>🗂 Capas existentes</b><button class="infra-acc" data-a="cerrar" title="Ocultar el panel">✕</button></div>
+      <div class="infra-barra"><button class="btn btn-small btn-primary" data-a="subir">＋ Subir KMZ/KML</button>
+        <label class="small" title="Nombres de los puntos de las capas (desde zoom 15)"><input type="checkbox" data-a="nombres" ${infra.nombres ? 'checked' : ''}> Nombres</label></div>
+      <div class="infra-lista">${capas || `<p class="small muted" style="margin:10px">Suba los KMZ o KML de la red existente (postes, redes, transformadores, predios…). Se dibujan en el mapa para tenerlos de referencia y se encienden o apagan aquí, como en Google Earth. No se convierten en estructuras ni sacan perfil.</p>`}</div>
+      <div class="infra-detalle" id="infra-detalle" hidden></div>
+      <p class="small muted infra-pie">En «＋ Nueva», tocar un punto de una capa pone la estructura en ese mismo sitio.</p>`;
+  }
+  function enlazarInfra(vc) {
+    const panel = $('#infra-panel', vc), input = $('#f-infra', vc);
+    const abrirPanel = (v) => { infra.abierto = v; panel.hidden = !v; $('#m-infra', vc).classList.toggle('active', v); guardarUiInfra(); };
+    $('#m-infra', vc).onclick = () => abrirPanel(!infra.abierto);
+    $('#dm-infra-subir', vc).onclick = () => input.click();
+    input.onchange = (e) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) { abrirPanel(true); subirInfra(fs); } };
+    panel.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-a]'); if (!b) return;
+      const a = b.dataset.a, fila = b.closest('[data-c]');
+      const capa = fila ? infra.capas.find((c) => String(c.id) === fila.dataset.c) : null;
+      const nid = fila ? +fila.dataset.n : null;
+      if (a === 'cerrar') return abrirPanel(false);
+      if (a === 'cerrar-det') { $('#infra-detalle', vc).hidden = true; return; }
+      if (a === 'subir') return input.click();
+      if (!capa) return;
+      if (a === 'abrir') { capa.vis.abiertos.has(nid) ? capa.vis.abiertos.delete(nid) : capa.vis.abiertos.add(nid); guardarVisibilidad(capa); return pintarInfra(); }
+      if (a === 'zoom') return planta?.enfocarInfra?.(capa.bbox);
+      if (a === 'borrar') return borrarInfra(capa);
+      if (a === 'ir') {
+        const e = capa.elementos.find((x) => x.i === nid); if (!e) return;
+        const det = $('#infra-detalle', vc);
+        if (planta?.abrirInfra) { det.innerHTML = `<button class="infra-acc" data-a="cerrar-det" title="Cerrar">✕</button>${planta.abrirInfra(capa, e)}`; det.hidden = false; }
+        else { const ps = e.g.flatMap((g) => (g.k === 'p' ? [g.c] : g.k === 'l' ? g.c : g.c[0])); planta?.enfocarInfra?.([Math.min(...ps.map((p) => p[0])), Math.min(...ps.map((p) => p[1])), Math.max(...ps.map((p) => p[0])), Math.max(...ps.map((p) => p[1]))]); }
+      }
+    });
+    panel.addEventListener('change', (ev) => {
+      const b = ev.target.closest('[data-a]'); if (!b) return;
+      if (b.dataset.a === 'nombres') { infra.nombres = b.checked; guardarUiInfra(); return dibujarInfra(); }
+      const fila = b.closest('[data-c]'); const capa = infra.capas.find((c) => String(c.id) === fila?.dataset.c); if (!capa) return;
+      if (b.dataset.a === 'capa') capa.vis.on = b.checked;
+      if (b.dataset.a === 'ver') { const nid = +fila.dataset.n; b.checked ? capa.vis.ocultos.delete(nid) : capa.vis.ocultos.add(nid); }
+      guardarVisibilidad(capa); pintarInfra(); dibujarInfra();
+    });
+  }
+  async function subirInfra(files) {
+    if (!almacen()?.guardarCapa) return toast('Este modo no permite guardar capas.', 'error');
+    if (!S.meta.id) {
+      await guardarServidor(false);
+      if (!S.meta.id) return toast('Primero guarde el proyecto (Proyectos → Guardar) y vuelva a subir el KMZ/KML.', 'warn');
+      infra.pid = S.meta.id;
+    }
+    let ultima = null;
+    for (const f of files) {
+      if (!/\.(kmz|kml)$/i.test(f.name)) { toast(`«${f.name}»: solo se aceptan archivos .kmz o .kml.`, 'warn'); continue; }
+      try {
+        cargando(`Leyendo ${f.name}…`);
+        const capa = await leerCapa(f);
+        cargando(`Guardando ${f.name} en el proyecto…`);
+        const { avisos, ...guardable } = capa;
+        const r = await almacen().guardarCapa(S.meta.id, { ...guardable, creado: new Date().toISOString() });
+        const nueva = { ...guardable, id: r.id };
+        nueva.vis = leerVisibilidad(nueva); nueva.vis.abiertos.add(0);
+        guardarVisibilidad(nueva);
+        infra.capas.push(nueva); ultima = nueva;
+        const cu = capa.cuenta;
+        toast(`«${capa.nombre}»: ${resumenCuenta(cu, ', ')}. Solo de referencia: no se agregan como estructuras.${avisos.length ? ' ' + avisos.join(' ') : ''}`, avisos.length ? 'warn' : 'success');
+      } catch (e) { toast(`${f.name}: ${e.message}`, 'error'); }
+      finally { cargando(''); }
+    }
+    pintarInfra(); dibujarInfra();
+    if (ultima) planta?.enfocarInfra?.(ultima.bbox);
+  }
+  async function borrarInfra(capa) {
+    const ok = await confirmar(`¿Quitar «${capa.nombre}»?`, `<p>Se quita la capa <b>${h(capa.nombre)}</b> (${capa.n} elementos) de este proyecto. Su archivo original (${h(capa.archivo || '')}) no se toca; puede volver a subirlo cuando quiera.</p>`, 'Quitar capa');
+    if (!ok) return;
+    try { await almacen().borrarCapa(S.meta.id, capa.id); }
+    catch (e) { return toast(e.message, 'error'); }
+    borrarVisibilidad(capa.id);
+    infra.capas = infra.capas.filter((c) => c !== capa);
+    pintarInfra(); dibujarInfra(); toast(`Capa «${capa.nombre}» quitada.`, 'success');
+  }
+
+  function pintarPlanta() { planta?.setOtros?.(otrosTramos()); planta?.setPostes(S.apoyos, S.sel); }
 
   async function ubicar(pt) { // completa lat/lon/E/N desde lo que venga
     const r = pt.E != null
@@ -1032,7 +1363,7 @@ export function instalarGeo(C) {
         const u = await ubicar({ E: k === 'E' ? num(v) : p.E, N: k === 'N' ? num(v) : p.N });
         return cambiar(() => Object.assign(S.apoyos[i], u, { orig: { sistema: 'ORIGEN_NACIONAL', u: String(u.E), v: String(u.N), nota: 'editado' } }), 'coordenadas');
       }
-      if (['z', 'altura', 'poste_altura', 'poste_rotura', 'poste_peso'].includes(k)) {
+      if (['z', 'altura', 'poste_altura', 'poste_rotura', 'poste_peso', 'pata'].includes(k)) {
         const n = num(v); if (Number.isNaN(n)) throw new Error(`Valor no numérico: «${v}»`);
         return cambiar(() => { S.apoyos[i][k] = n; if (k === 'z' && n != null) S.apoyos[i].z_fuente = 'manual'; if (k === 'z' && n == null) S.apoyos[i].z_fuente = null; }, k);
       }
@@ -1045,9 +1376,12 @@ export function instalarGeo(C) {
     const nuevo = { ...C.clon(p), ...u, id: nuevoId(), nombre: nombreUnico(`${p.nombre}-copia`), bloqueado: false, z_fuente: p.z != null ? 'por verificar (poste movido)' : null, orig: { sistema: 'ORIGEN_NACIONAL', u: String(u.E), v: String(u.N), nota: 'duplicado' } };
     cambiar(() => { S.apoyos.splice(i + 1, 0, nuevo); S.sel = i + 1; }, 'duplicar');
   }
-  function eliminar(i) {
+  async function eliminar(i) {
     const p = S.apoyos[i]; if (!p) return;
+    if (p.compartida) return toast(`${p.nombre} es el poste de arranque de esta derivación: pertenece a «${p.compartida.nombre}». Para quitar la derivación use 🗑 Quitar tramo.`, 'warn');
     if (p.bloqueado) return toast('El poste está bloqueado. Desbloquéelo para eliminarlo.', 'warn');
+    const hijos = p.id ? derivacionesDe(S, S.tramoId, p.id) : [];
+    if (hijos.length && !(await confirmar(`¿Eliminar ${p.nombre}?`, `<p>De <b>${h(p.nombre)}</b> sale(n) ${hijos.map((t) => `«${h(t.nombre)}»`).join(', ')}. Si la elimina, esa derivación queda sin poste de arranque (se calcula sola, sin sumar cargas).</p>`, 'Eliminar de todas formas'))) return;
     cambiar(() => { S.apoyos.splice(i, 1); S.sel = -1; }, 'eliminar');
     toast(`Poste ${p.nombre} eliminado (Ctrl+Z para deshacer).`);
   }

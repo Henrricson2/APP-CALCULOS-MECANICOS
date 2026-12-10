@@ -4,7 +4,7 @@
 //   - Gratis sin clave: OpenTopoData SRTM 30 m (con el servidor de la app); en celular/tableta/web,
 //     AWS Terrain Tiles (SRTM, sin límite de consultas); último respaldo Open-Meteo (Copernicus 90 m).
 // Son modelos de SUPERFICIE: pueden medir sobre árboles o construcciones (error típico 2–10 m).
-import { cargarGoogle } from './mapa.js?v=15';
+import { cargarGoogle } from './mapa.js?v=17';
 
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const lotes = (arr, n) => Array.from({ length: Math.ceil(arr.length / n) }, (_, k) => arr.slice(k * n, k * n + n));
@@ -128,7 +128,10 @@ async function srtm(puntos, avance, rpc) {
     out.push(...await consulta('srtm', g, rpc));
     if (k < grupos.length - 1) await espera(1100); // límite del servicio público: 1 consulta/s
   }
-  return out;
+  // SRTM se guarda en metros enteros: si el servicio devuelve la cota de la celda sin interpolar,
+  // quedan mesetas y escalones de 1 m. Se suavizan igual que Copernicus (cambio de ~1 m como máximo).
+  const enteros = out.filter((z) => Number.isInteger(+z)).length;
+  return out.length > 10 && enteros / out.length > 0.95 ? suavizarEscalones(out.map(Number)) : out;
 }
 
 // Copernicus 90 m (Open-Meteo) entrega el valor de la celda: escalones de ~90 m. Se suaviza

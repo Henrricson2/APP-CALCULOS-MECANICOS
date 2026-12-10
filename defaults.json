@@ -1,5 +1,5 @@
 {
- "version": "3.2.1",
+ "version": "3.5.0",
  "proyecto_defecto": {
   "nombre": "Proyecto de línea de media tensión",
   "conductor": {
@@ -76,7 +76,32 @@
   "modo_flecha": "cambio_estado",
   "hipotesis_plantillado": "FMAX",
   "hipotesis_arrancamiento": "FMIN",
-  "circuitos": []
+  "circuitos": [],
+  "tipo_linea": "MT",
+  "at": {
+   "nivel": "115",
+   "serie": "sencillo",
+   "variante_defecto": 3,
+   "guarda": {
+    "nombre": "EHS 3/8\"",
+    "seccion_mm2": 51.08,
+    "carga_rotura_kgf": 6985.0,
+    "peso_kgf_m": 0.406,
+    "modulo_elasticidad": 18600.0,
+    "coef_dilatacion": 1.15e-05,
+    "diametro_mm": 9.52
+   },
+   "guarda_factor_flecha": 0.9,
+   "peso_cadena_susp_kgf": 55.0,
+   "peso_cadena_ret_kgf": 110.0,
+   "terreno": "vias",
+   "altitud_m": null,
+   "margen_m": 0.0,
+   "oscilacion_max_grados": 55.0,
+   "factor_rotura_susp": 0.5,
+   "factor_rotura_ret": 1.0,
+   "limites": {}
+  }
  },
  "conductores": {
   "2/0 ECO": {
@@ -150,6 +175,60 @@
    "modulo_elasticidad": 7700.0,
    "coef_dilatacion": 1.89e-05,
    "diametro_mm": 18.31
+  },
+  "397.5 ACSR IBIS 26/7": {
+   "nombre": "397.5 ACSR IBIS",
+   "seccion_mm2": 234.2,
+   "carga_rotura_kgf": 7394.0,
+   "peso_kgf_m": 0.8128,
+   "modulo_elasticidad": 7700.0,
+   "coef_dilatacion": 1.89e-05,
+   "diametro_mm": 19.88
+  },
+  "477 ACSR HAWK 26/7": {
+   "nombre": "477 ACSR HAWK",
+   "seccion_mm2": 280.8,
+   "carga_rotura_kgf": 8820.0,
+   "peso_kgf_m": 0.975,
+   "modulo_elasticidad": 7700.0,
+   "coef_dilatacion": 1.89e-05,
+   "diametro_mm": 21.79
+  },
+  "636 ACSR GROSBEAK 26/7": {
+   "nombre": "636 ACSR GROSBEAK",
+   "seccion_mm2": 374.8,
+   "carga_rotura_kgf": 11431.0,
+   "peso_kgf_m": 1.301,
+   "modulo_elasticidad": 7700.0,
+   "coef_dilatacion": 1.89e-05,
+   "diametro_mm": 25.15
+  },
+  "795 ACSR DRAKE 26/7": {
+   "nombre": "795 ACSR DRAKE",
+   "seccion_mm2": 468.5,
+   "carga_rotura_kgf": 14175.0,
+   "peso_kgf_m": 1.628,
+   "modulo_elasticidad": 7700.0,
+   "coef_dilatacion": 1.89e-05,
+   "diametro_mm": 28.14
+  },
+  "954 ACSR RAIL 45/7": {
+   "nombre": "954 ACSR RAIL",
+   "seccion_mm2": 516.8,
+   "carga_rotura_kgf": 11794.0,
+   "peso_kgf_m": 1.6,
+   "modulo_elasticidad": 6800.0,
+   "coef_dilatacion": 2.09e-05,
+   "diametro_mm": 29.59
+  },
+  "1113 ACSR BLUEJAY 45/7": {
+   "nombre": "1113 ACSR BLUEJAY",
+   "seccion_mm2": 603.0,
+   "carga_rotura_kgf": 13610.0,
+   "peso_kgf_m": 1.868,
+   "modulo_elasticidad": 6800.0,
+   "coef_dilatacion": 2.09e-05,
+   "diametro_mm": 31.98
   }
  },
  "postes": [
@@ -277,5 +356,4345 @@
    "nombre": "1/2\" extra alta resistencia (EHS)",
    "rotura": 12202
   }
- ]
+ ],
+ "at": {
+  "niveles": {
+   "115": {
+    "nombre": "115 kV · Líneas Huila–Oriente y Huila–Prado 1 y 2",
+    "cadena_suspension_m": 1.6,
+    "cadena_retencion_m": 2.0,
+    "notas": "Alturas, cuerpos y cabeza de los planos PL-GP-02-ETR-022-EH-012 a 021 (BRP Ingenieros, 2026); crucetas y cadenas supuestas. Patas de extensión 1,5 a 9,0 m cada 1,5 m.",
+    "torres": [
+     {
+      "codigo": "2A1",
+      "familia": "2A",
+      "variante": 1,
+      "funcion": "S",
+      "descripcion": "Suspensión",
+      "circuitos": 2,
+      "ang_max": 2,
+      "H": 24.5,
+      "fase_baja": 12.9,
+      "fase_alta": 19.9,
+      "guarda": 24.5,
+      "n_fases": 6,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Nueva",
+      "fases": [
+       [
+        -4.15,
+        12.9
+       ],
+       [
+        4.15,
+        12.9
+       ],
+       [
+        -4.15,
+        16.4
+       ],
+       [
+        4.15,
+        16.4
+       ],
+       [
+        -4.15,
+        19.9
+       ],
+       [
+        4.15,
+        19.9
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        24.5
+       ]
+      ]
+     },
+     {
+      "codigo": "2A2",
+      "familia": "2A",
+      "variante": 2,
+      "funcion": "S",
+      "descripcion": "Suspensión",
+      "circuitos": 2,
+      "ang_max": 2,
+      "H": 29.0,
+      "fase_baja": 17.4,
+      "fase_alta": 24.4,
+      "guarda": 29.0,
+      "n_fases": 6,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Nueva",
+      "fases": [
+       [
+        -4.15,
+        17.4
+       ],
+       [
+        4.15,
+        17.4
+       ],
+       [
+        -4.15,
+        20.9
+       ],
+       [
+        4.15,
+        20.9
+       ],
+       [
+        -4.15,
+        24.4
+       ],
+       [
+        4.15,
+        24.4
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        29.0
+       ]
+      ]
+     },
+     {
+      "codigo": "2A3",
+      "familia": "2A",
+      "variante": 3,
+      "funcion": "S",
+      "descripcion": "Suspensión",
+      "circuitos": 2,
+      "ang_max": 2,
+      "H": 33.5,
+      "fase_baja": 21.9,
+      "fase_alta": 28.9,
+      "guarda": 33.5,
+      "n_fases": 6,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Nueva",
+      "fases": [
+       [
+        -4.15,
+        21.9
+       ],
+       [
+        4.15,
+        21.9
+       ],
+       [
+        -4.15,
+        25.4
+       ],
+       [
+        4.15,
+        25.4
+       ],
+       [
+        -4.15,
+        28.9
+       ],
+       [
+        4.15,
+        28.9
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        33.5
+       ]
+      ]
+     },
+     {
+      "codigo": "2A4",
+      "familia": "2A",
+      "variante": 4,
+      "funcion": "S",
+      "descripcion": "Suspensión",
+      "circuitos": 2,
+      "ang_max": 2,
+      "H": 38.0,
+      "fase_baja": 26.4,
+      "fase_alta": 33.4,
+      "guarda": 38.0,
+      "n_fases": 6,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Nueva",
+      "fases": [
+       [
+        -4.15,
+        26.4
+       ],
+       [
+        4.15,
+        26.4
+       ],
+       [
+        -4.15,
+        29.9
+       ],
+       [
+        4.15,
+        29.9
+       ],
+       [
+        -4.15,
+        33.4
+       ],
+       [
+        4.15,
+        33.4
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        38.0
+       ]
+      ]
+     },
+     {
+      "codigo": "2B1",
+      "familia": "2B",
+      "variante": 1,
+      "funcion": "R",
+      "descripcion": "Retención liviana y anticascada",
+      "circuitos": 2,
+      "ang_max": 30,
+      "H": 24.5,
+      "fase_baja": 14.5,
+      "fase_alta": 21.5,
+      "guarda": 24.5,
+      "n_fases": 6,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -5.9,
+        14.5
+       ],
+       [
+        5.9,
+        14.5
+       ],
+       [
+        -5.9,
+        18.0
+       ],
+       [
+        5.9,
+        18.0
+       ],
+       [
+        -5.9,
+        21.5
+       ],
+       [
+        5.9,
+        21.5
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        24.5
+       ]
+      ]
+     },
+     {
+      "codigo": "2B2",
+      "familia": "2B",
+      "variante": 2,
+      "funcion": "R",
+      "descripcion": "Retención liviana y anticascada",
+      "circuitos": 2,
+      "ang_max": 30,
+      "H": 29.0,
+      "fase_baja": 19.0,
+      "fase_alta": 26.0,
+      "guarda": 29.0,
+      "n_fases": 6,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -5.9,
+        19.0
+       ],
+       [
+        5.9,
+        19.0
+       ],
+       [
+        -5.9,
+        22.5
+       ],
+       [
+        5.9,
+        22.5
+       ],
+       [
+        -5.9,
+        26.0
+       ],
+       [
+        5.9,
+        26.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        29.0
+       ]
+      ]
+     },
+     {
+      "codigo": "2B3",
+      "familia": "2B",
+      "variante": 3,
+      "funcion": "R",
+      "descripcion": "Retención liviana y anticascada",
+      "circuitos": 2,
+      "ang_max": 30,
+      "H": 33.5,
+      "fase_baja": 23.5,
+      "fase_alta": 30.5,
+      "guarda": 33.5,
+      "n_fases": 6,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -5.9,
+        23.5
+       ],
+       [
+        5.9,
+        23.5
+       ],
+       [
+        -5.9,
+        27.0
+       ],
+       [
+        5.9,
+        27.0
+       ],
+       [
+        -5.9,
+        30.5
+       ],
+       [
+        5.9,
+        30.5
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        33.5
+       ]
+      ]
+     },
+     {
+      "codigo": "2B4",
+      "familia": "2B",
+      "variante": 4,
+      "funcion": "R",
+      "descripcion": "Retención liviana y anticascada",
+      "circuitos": 2,
+      "ang_max": 30,
+      "H": 38.0,
+      "fase_baja": 28.0,
+      "fase_alta": 35.0,
+      "guarda": 38.0,
+      "n_fases": 6,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -5.9,
+        28.0
+       ],
+       [
+        5.9,
+        28.0
+       ],
+       [
+        -5.9,
+        31.5
+       ],
+       [
+        5.9,
+        31.5
+       ],
+       [
+        -5.9,
+        35.0
+       ],
+       [
+        5.9,
+        35.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        38.0
+       ]
+      ]
+     },
+     {
+      "codigo": "2C1",
+      "familia": "2C",
+      "variante": 1,
+      "funcion": "R",
+      "descripcion": "Retención media",
+      "circuitos": 2,
+      "ang_max": 45,
+      "H": 24.5,
+      "fase_baja": 14.5,
+      "fase_alta": 21.5,
+      "guarda": 24.5,
+      "n_fases": 6,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -6.0,
+        14.5
+       ],
+       [
+        6.0,
+        14.5
+       ],
+       [
+        -6.0,
+        18.0
+       ],
+       [
+        6.0,
+        18.0
+       ],
+       [
+        -6.0,
+        21.5
+       ],
+       [
+        6.0,
+        21.5
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        24.5
+       ]
+      ]
+     },
+     {
+      "codigo": "2C2",
+      "familia": "2C",
+      "variante": 2,
+      "funcion": "R",
+      "descripcion": "Retención media",
+      "circuitos": 2,
+      "ang_max": 45,
+      "H": 29.0,
+      "fase_baja": 19.0,
+      "fase_alta": 26.0,
+      "guarda": 29.0,
+      "n_fases": 6,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -6.0,
+        19.0
+       ],
+       [
+        6.0,
+        19.0
+       ],
+       [
+        -6.0,
+        22.5
+       ],
+       [
+        6.0,
+        22.5
+       ],
+       [
+        -6.0,
+        26.0
+       ],
+       [
+        6.0,
+        26.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        29.0
+       ]
+      ]
+     },
+     {
+      "codigo": "2C3",
+      "familia": "2C",
+      "variante": 3,
+      "funcion": "R",
+      "descripcion": "Retención media",
+      "circuitos": 2,
+      "ang_max": 45,
+      "H": 33.5,
+      "fase_baja": 23.5,
+      "fase_alta": 30.5,
+      "guarda": 33.5,
+      "n_fases": 6,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -6.0,
+        23.5
+       ],
+       [
+        6.0,
+        23.5
+       ],
+       [
+        -6.0,
+        27.0
+       ],
+       [
+        6.0,
+        27.0
+       ],
+       [
+        -6.0,
+        30.5
+       ],
+       [
+        6.0,
+        30.5
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        33.5
+       ]
+      ]
+     },
+     {
+      "codigo": "2C4",
+      "familia": "2C",
+      "variante": 4,
+      "funcion": "R",
+      "descripcion": "Retención media",
+      "circuitos": 2,
+      "ang_max": 45,
+      "H": 38.0,
+      "fase_baja": 28.0,
+      "fase_alta": 35.0,
+      "guarda": 38.0,
+      "n_fases": 6,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -6.0,
+        28.0
+       ],
+       [
+        6.0,
+        28.0
+       ],
+       [
+        -6.0,
+        31.5
+       ],
+       [
+        6.0,
+        31.5
+       ],
+       [
+        -6.0,
+        35.0
+       ],
+       [
+        6.0,
+        35.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        38.0
+       ]
+      ]
+     },
+     {
+      "codigo": "2D1",
+      "familia": "2D",
+      "variante": 1,
+      "funcion": "T",
+      "descripcion": "Retención pesada y terminal",
+      "circuitos": 2,
+      "ang_max": 90,
+      "H": 24.5,
+      "fase_baja": 14.5,
+      "fase_alta": 21.5,
+      "guarda": 24.5,
+      "n_fases": 6,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Nueva",
+      "fases": [
+       [
+        -5.9,
+        14.5
+       ],
+       [
+        5.9,
+        14.5
+       ],
+       [
+        -5.9,
+        18.0
+       ],
+       [
+        5.9,
+        18.0
+       ],
+       [
+        -5.9,
+        21.5
+       ],
+       [
+        5.9,
+        21.5
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        24.5
+       ]
+      ]
+     },
+     {
+      "codigo": "2D2",
+      "familia": "2D",
+      "variante": 2,
+      "funcion": "T",
+      "descripcion": "Retención pesada y terminal",
+      "circuitos": 2,
+      "ang_max": 90,
+      "H": 29.0,
+      "fase_baja": 19.0,
+      "fase_alta": 26.0,
+      "guarda": 29.0,
+      "n_fases": 6,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Nueva",
+      "fases": [
+       [
+        -5.9,
+        19.0
+       ],
+       [
+        5.9,
+        19.0
+       ],
+       [
+        -5.9,
+        22.5
+       ],
+       [
+        5.9,
+        22.5
+       ],
+       [
+        -5.9,
+        26.0
+       ],
+       [
+        5.9,
+        26.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        29.0
+       ]
+      ]
+     },
+     {
+      "codigo": "2D3",
+      "familia": "2D",
+      "variante": 3,
+      "funcion": "T",
+      "descripcion": "Retención pesada y terminal",
+      "circuitos": 2,
+      "ang_max": 90,
+      "H": 33.5,
+      "fase_baja": 23.5,
+      "fase_alta": 30.5,
+      "guarda": 33.5,
+      "n_fases": 6,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Nueva",
+      "fases": [
+       [
+        -5.9,
+        23.5
+       ],
+       [
+        5.9,
+        23.5
+       ],
+       [
+        -5.9,
+        27.0
+       ],
+       [
+        5.9,
+        27.0
+       ],
+       [
+        -5.9,
+        30.5
+       ],
+       [
+        5.9,
+        30.5
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        33.5
+       ]
+      ]
+     },
+     {
+      "codigo": "2D4",
+      "familia": "2D",
+      "variante": 4,
+      "funcion": "T",
+      "descripcion": "Retención pesada y terminal",
+      "circuitos": 2,
+      "ang_max": 90,
+      "H": 38.0,
+      "fase_baja": 28.0,
+      "fase_alta": 35.0,
+      "guarda": 38.0,
+      "n_fases": 6,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Nueva",
+      "fases": [
+       [
+        -5.9,
+        28.0
+       ],
+       [
+        5.9,
+        28.0
+       ],
+       [
+        -5.9,
+        31.5
+       ],
+       [
+        5.9,
+        31.5
+       ],
+       [
+        -5.9,
+        35.0
+       ],
+       [
+        5.9,
+        35.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        38.0
+       ]
+      ]
+     },
+     {
+      "codigo": "4C",
+      "familia": "4C",
+      "variante": null,
+      "funcion": "S",
+      "descripcion": "Cuatro circuitos",
+      "circuitos": 4,
+      "ang_max": 2,
+      "H": 41.5,
+      "fase_baja": 19.4,
+      "fase_alta": 36.9,
+      "guarda": 41.5,
+      "n_fases": 12,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Opcional",
+      "fases": [
+       [
+        -4.3,
+        19.4
+       ],
+       [
+        4.3,
+        19.4
+       ],
+       [
+        -4.3,
+        22.9
+       ],
+       [
+        4.3,
+        22.9
+       ],
+       [
+        -4.3,
+        26.4
+       ],
+       [
+        4.3,
+        26.4
+       ],
+       [
+        -4.3,
+        29.9
+       ],
+       [
+        4.3,
+        29.9
+       ],
+       [
+        -4.3,
+        33.4
+       ],
+       [
+        4.3,
+        33.4
+       ],
+       [
+        -4.3,
+        36.9
+       ],
+       [
+        4.3,
+        36.9
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        41.5
+       ]
+      ]
+     },
+     {
+      "codigo": "A1",
+      "familia": "A",
+      "variante": 1,
+      "funcion": "S",
+      "descripcion": "Suspensión",
+      "circuitos": 1,
+      "ang_max": 2,
+      "H": 25.0,
+      "fase_baja": 12.9,
+      "fase_alta": 16.9,
+      "guarda": 25.0,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -3.0,
+        12.9
+       ],
+       [
+        3.0,
+        14.9
+       ],
+       [
+        -3.0,
+        16.9
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        25.0
+       ]
+      ]
+     },
+     {
+      "codigo": "A2",
+      "familia": "A",
+      "variante": 2,
+      "funcion": "S",
+      "descripcion": "Suspensión",
+      "circuitos": 1,
+      "ang_max": 2,
+      "H": 29.5,
+      "fase_baja": 17.4,
+      "fase_alta": 21.4,
+      "guarda": 29.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -3.0,
+        17.4
+       ],
+       [
+        3.0,
+        19.4
+       ],
+       [
+        -3.0,
+        21.4
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        29.5
+       ]
+      ]
+     },
+     {
+      "codigo": "A3",
+      "familia": "A",
+      "variante": 3,
+      "funcion": "S",
+      "descripcion": "Suspensión",
+      "circuitos": 1,
+      "ang_max": 2,
+      "H": 34.0,
+      "fase_baja": 21.9,
+      "fase_alta": 25.9,
+      "guarda": 34.0,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -3.0,
+        21.9
+       ],
+       [
+        3.0,
+        23.9
+       ],
+       [
+        -3.0,
+        25.9
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        34.0
+       ]
+      ]
+     },
+     {
+      "codigo": "A4",
+      "familia": "A",
+      "variante": 4,
+      "funcion": "S",
+      "descripcion": "Suspensión",
+      "circuitos": 1,
+      "ang_max": 2,
+      "H": 38.5,
+      "fase_baja": 26.4,
+      "fase_alta": 30.4,
+      "guarda": 38.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -3.0,
+        26.4
+       ],
+       [
+        3.0,
+        28.4
+       ],
+       [
+        -3.0,
+        30.4
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        38.5
+       ]
+      ]
+     },
+     {
+      "codigo": "A5",
+      "familia": "A",
+      "variante": 5,
+      "funcion": "S",
+      "descripcion": "Suspensión",
+      "circuitos": 1,
+      "ang_max": 2,
+      "H": 43.0,
+      "fase_baja": 30.9,
+      "fase_alta": 34.9,
+      "guarda": 43.0,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -3.0,
+        30.9
+       ],
+       [
+        3.0,
+        32.9
+       ],
+       [
+        -3.0,
+        34.9
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        43.0
+       ]
+      ]
+     },
+     {
+      "codigo": "AA",
+      "familia": "AA",
+      "variante": null,
+      "funcion": "S",
+      "descripcion": "Suspensión pesada (vanos largos)",
+      "circuitos": 1,
+      "ang_max": 8,
+      "H": 34.0,
+      "fase_baja": 21.9,
+      "fase_alta": 25.9,
+      "guarda": 34.0,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Opcional",
+      "fases": [
+       [
+        -3.65,
+        21.9
+       ],
+       [
+        3.65,
+        23.9
+       ],
+       [
+        -3.65,
+        25.9
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        34.0
+       ]
+      ]
+     },
+     {
+      "codigo": "B1",
+      "familia": "B",
+      "variante": 1,
+      "funcion": "R",
+      "descripcion": "Retención liviana y anticascada",
+      "circuitos": 1,
+      "ang_max": 30,
+      "H": 25.0,
+      "fase_baja": 14.5,
+      "fase_alta": 18.5,
+      "guarda": 25.0,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -4.6,
+        14.5
+       ],
+       [
+        4.6,
+        16.5
+       ],
+       [
+        -4.6,
+        18.5
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        25.0
+       ]
+      ]
+     },
+     {
+      "codigo": "B2",
+      "familia": "B",
+      "variante": 2,
+      "funcion": "R",
+      "descripcion": "Retención liviana y anticascada",
+      "circuitos": 1,
+      "ang_max": 30,
+      "H": 29.5,
+      "fase_baja": 19.0,
+      "fase_alta": 23.0,
+      "guarda": 29.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -4.6,
+        19.0
+       ],
+       [
+        4.6,
+        21.0
+       ],
+       [
+        -4.6,
+        23.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        29.5
+       ]
+      ]
+     },
+     {
+      "codigo": "B3",
+      "familia": "B",
+      "variante": 3,
+      "funcion": "R",
+      "descripcion": "Retención liviana y anticascada",
+      "circuitos": 1,
+      "ang_max": 30,
+      "H": 34.0,
+      "fase_baja": 23.5,
+      "fase_alta": 27.5,
+      "guarda": 34.0,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -4.6,
+        23.5
+       ],
+       [
+        4.6,
+        25.5
+       ],
+       [
+        -4.6,
+        27.5
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        34.0
+       ]
+      ]
+     },
+     {
+      "codigo": "B4",
+      "familia": "B",
+      "variante": 4,
+      "funcion": "R",
+      "descripcion": "Retención liviana y anticascada",
+      "circuitos": 1,
+      "ang_max": 30,
+      "H": 38.5,
+      "fase_baja": 28.0,
+      "fase_alta": 32.0,
+      "guarda": 38.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -4.6,
+        28.0
+       ],
+       [
+        4.6,
+        30.0
+       ],
+       [
+        -4.6,
+        32.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        38.5
+       ]
+      ]
+     },
+     {
+      "codigo": "B5",
+      "familia": "B",
+      "variante": 5,
+      "funcion": "R",
+      "descripcion": "Retención liviana y anticascada",
+      "circuitos": 1,
+      "ang_max": 30,
+      "H": 43.0,
+      "fase_baja": 32.5,
+      "fase_alta": 36.5,
+      "guarda": 43.0,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -4.6,
+        32.5
+       ],
+       [
+        4.6,
+        34.5
+       ],
+       [
+        -4.6,
+        36.5
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        43.0
+       ]
+      ]
+     },
+     {
+      "codigo": "C1",
+      "familia": "C",
+      "variante": 1,
+      "funcion": "R",
+      "descripcion": "Retención media",
+      "circuitos": 1,
+      "ang_max": 45,
+      "H": 25.0,
+      "fase_baja": 14.5,
+      "fase_alta": 18.5,
+      "guarda": 25.0,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -4.7,
+        14.5
+       ],
+       [
+        4.7,
+        16.5
+       ],
+       [
+        -4.7,
+        18.5
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        25.0
+       ]
+      ]
+     },
+     {
+      "codigo": "C2",
+      "familia": "C",
+      "variante": 2,
+      "funcion": "R",
+      "descripcion": "Retención media",
+      "circuitos": 1,
+      "ang_max": 45,
+      "H": 29.5,
+      "fase_baja": 19.0,
+      "fase_alta": 23.0,
+      "guarda": 29.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -4.7,
+        19.0
+       ],
+       [
+        4.7,
+        21.0
+       ],
+       [
+        -4.7,
+        23.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        29.5
+       ]
+      ]
+     },
+     {
+      "codigo": "C3",
+      "familia": "C",
+      "variante": 3,
+      "funcion": "R",
+      "descripcion": "Retención media",
+      "circuitos": 1,
+      "ang_max": 45,
+      "H": 34.0,
+      "fase_baja": 23.5,
+      "fase_alta": 27.5,
+      "guarda": 34.0,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -4.7,
+        23.5
+       ],
+       [
+        4.7,
+        25.5
+       ],
+       [
+        -4.7,
+        27.5
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        34.0
+       ]
+      ]
+     },
+     {
+      "codigo": "C4",
+      "familia": "C",
+      "variante": 4,
+      "funcion": "R",
+      "descripcion": "Retención media",
+      "circuitos": 1,
+      "ang_max": 45,
+      "H": 38.5,
+      "fase_baja": 28.0,
+      "fase_alta": 32.0,
+      "guarda": 38.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -4.7,
+        28.0
+       ],
+       [
+        4.7,
+        30.0
+       ],
+       [
+        -4.7,
+        32.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        38.5
+       ]
+      ]
+     },
+     {
+      "codigo": "C5",
+      "familia": "C",
+      "variante": 5,
+      "funcion": "R",
+      "descripcion": "Retención media",
+      "circuitos": 1,
+      "ang_max": 45,
+      "H": 43.0,
+      "fase_baja": 32.5,
+      "fase_alta": 36.5,
+      "guarda": 43.0,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -4.7,
+        32.5
+       ],
+       [
+        4.7,
+        34.5
+       ],
+       [
+        -4.7,
+        36.5
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        43.0
+       ]
+      ]
+     },
+     {
+      "codigo": "CR",
+      "familia": "CR",
+      "variante": null,
+      "funcion": "R",
+      "descripcion": "Cruce especial",
+      "circuitos": 2,
+      "ang_max": 45,
+      "H": 55.0,
+      "fase_baja": 45.0,
+      "fase_alta": 52.0,
+      "guarda": 55.0,
+      "n_fases": 6,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Opcional",
+      "fases": [
+       [
+        -6.2,
+        45.0
+       ],
+       [
+        6.2,
+        45.0
+       ],
+       [
+        -6.2,
+        48.5
+       ],
+       [
+        6.2,
+        48.5
+       ],
+       [
+        -6.2,
+        52.0
+       ],
+       [
+        6.2,
+        52.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        55.0
+       ]
+      ]
+     },
+     {
+      "codigo": "D1",
+      "familia": "D",
+      "variante": 1,
+      "funcion": "T",
+      "descripcion": "Retención pesada y terminal",
+      "circuitos": 1,
+      "ang_max": 90,
+      "H": 25.0,
+      "fase_baja": 14.5,
+      "fase_alta": 18.5,
+      "guarda": 25.0,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -4.8,
+        14.5
+       ],
+       [
+        4.8,
+        16.5
+       ],
+       [
+        -4.8,
+        18.5
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        25.0
+       ]
+      ]
+     },
+     {
+      "codigo": "D2",
+      "familia": "D",
+      "variante": 2,
+      "funcion": "T",
+      "descripcion": "Retención pesada y terminal",
+      "circuitos": 1,
+      "ang_max": 90,
+      "H": 29.5,
+      "fase_baja": 19.0,
+      "fase_alta": 23.0,
+      "guarda": 29.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -4.8,
+        19.0
+       ],
+       [
+        4.8,
+        21.0
+       ],
+       [
+        -4.8,
+        23.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        29.5
+       ]
+      ]
+     },
+     {
+      "codigo": "D3",
+      "familia": "D",
+      "variante": 3,
+      "funcion": "T",
+      "descripcion": "Retención pesada y terminal",
+      "circuitos": 1,
+      "ang_max": 90,
+      "H": 34.0,
+      "fase_baja": 23.5,
+      "fase_alta": 27.5,
+      "guarda": 34.0,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -4.8,
+        23.5
+       ],
+       [
+        4.8,
+        25.5
+       ],
+       [
+        -4.8,
+        27.5
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        34.0
+       ]
+      ]
+     },
+     {
+      "codigo": "D4",
+      "familia": "D",
+      "variante": 4,
+      "funcion": "T",
+      "descripcion": "Retención pesada y terminal",
+      "circuitos": 1,
+      "ang_max": 90,
+      "H": 38.5,
+      "fase_baja": 28.0,
+      "fase_alta": 32.0,
+      "guarda": 38.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -4.8,
+        28.0
+       ],
+       [
+        4.8,
+        30.0
+       ],
+       [
+        -4.8,
+        32.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        38.5
+       ]
+      ]
+     },
+     {
+      "codigo": "D5",
+      "familia": "D",
+      "variante": 5,
+      "funcion": "T",
+      "descripcion": "Retención pesada y terminal",
+      "circuitos": 1,
+      "ang_max": 90,
+      "H": 43.0,
+      "fase_baja": 32.5,
+      "fase_alta": 36.5,
+      "guarda": 43.0,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -4.8,
+        32.5
+       ],
+       [
+        4.8,
+        34.5
+       ],
+       [
+        -4.8,
+        36.5
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        43.0
+       ]
+      ]
+     },
+     {
+      "codigo": "E",
+      "familia": "E",
+      "variante": null,
+      "funcion": "R",
+      "descripcion": "Derivación en T (Prado 1 y 2)",
+      "circuitos": 2,
+      "ang_max": 45,
+      "H": 24.5,
+      "fase_baja": 14.5,
+      "fase_alta": 20.5,
+      "guarda": 23.5,
+      "n_fases": 6,
+      "n_guardas": 2,
+      "patas": true,
+      "estado": "Existente",
+      "fases": [
+       [
+        -5.34,
+        14.5
+       ],
+       [
+        5.34,
+        14.5
+       ],
+       [
+        -5.34,
+        17.5
+       ],
+       [
+        5.34,
+        17.5
+       ],
+       [
+        -5.34,
+        20.5
+       ],
+       [
+        5.34,
+        20.5
+       ]
+      ],
+      "guardas": [
+       [
+        -3.64,
+        23.5
+       ],
+       [
+        3.64,
+        23.5
+       ]
+      ]
+     },
+     {
+      "codigo": "MC",
+      "familia": "MC",
+      "variante": null,
+      "funcion": "S",
+      "descripcion": "Monopolo compacto line post",
+      "circuitos": 2,
+      "ang_max": 2,
+      "H": 30.0,
+      "fase_baja": 18.0,
+      "fase_alta": 24.0,
+      "guarda": 30.25,
+      "n_fases": 6,
+      "n_guardas": 1,
+      "patas": false,
+      "estado": "Opcional",
+      "fases": [
+       [
+        -2.1,
+        18.0
+       ],
+       [
+        2.1,
+        18.0
+       ],
+       [
+        -2.1,
+        21.0
+       ],
+       [
+        2.1,
+        21.0
+       ],
+       [
+        -2.1,
+        24.0
+       ],
+       [
+        2.1,
+        24.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        30.25
+       ]
+      ]
+     },
+     {
+      "codigo": "PA",
+      "familia": "PA",
+      "variante": null,
+      "funcion": "R",
+      "descripcion": "Ángulo en poste",
+      "circuitos": 2,
+      "ang_max": 30,
+      "H": 40.0,
+      "fase_baja": 27.0,
+      "fase_alta": 35.0,
+      "guarda": 40.25,
+      "n_fases": 6,
+      "n_guardas": 1,
+      "patas": false,
+      "estado": "Nueva",
+      "fases": [
+       [
+        -4.8,
+        27.0
+       ],
+       [
+        4.8,
+        27.0
+       ],
+       [
+        -4.8,
+        31.0
+       ],
+       [
+        4.8,
+        31.0
+       ],
+       [
+        -4.8,
+        35.0
+       ],
+       [
+        4.8,
+        35.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        40.25
+       ]
+      ]
+     },
+     {
+      "codigo": "PS",
+      "familia": "PS",
+      "variante": null,
+      "funcion": "S",
+      "descripcion": "Suspensión en poste (bandera)",
+      "circuitos": 2,
+      "ang_max": 2,
+      "H": 40.0,
+      "fase_baja": 19.0,
+      "fase_alta": 36.0,
+      "guarda": 40.25,
+      "n_fases": 6,
+      "n_guardas": 1,
+      "patas": false,
+      "estado": "Existente",
+      "fases": [
+       [
+        1.9,
+        19.0
+       ],
+       [
+        1.9,
+        22.0
+       ],
+       [
+        1.9,
+        25.0
+       ],
+       [
+        1.9,
+        30.0
+       ],
+       [
+        1.9,
+        33.0
+       ],
+       [
+        1.9,
+        36.0
+       ]
+      ],
+      "guardas": [
+       [
+        -1.0,
+        40.25
+       ]
+      ]
+     },
+     {
+      "codigo": "PT",
+      "familia": "PT",
+      "variante": null,
+      "funcion": "T",
+      "descripcion": "Terminal / transición en poste",
+      "circuitos": 2,
+      "ang_max": 90,
+      "H": 40.0,
+      "fase_baja": 27.0,
+      "fase_alta": 35.0,
+      "guarda": 40.25,
+      "n_fases": 6,
+      "n_guardas": 1,
+      "patas": false,
+      "estado": "Nueva",
+      "fases": [
+       [
+        -4.8,
+        27.0
+       ],
+       [
+        4.8,
+        27.0
+       ],
+       [
+        -4.8,
+        31.0
+       ],
+       [
+        4.8,
+        31.0
+       ],
+       [
+        -4.8,
+        35.0
+       ],
+       [
+        4.8,
+        35.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        40.25
+       ]
+      ]
+     }
+    ],
+    "limites": {
+     "A": {
+      "ang_max": 2,
+      "eolo_max": 400,
+      "grav_max": 600,
+      "grav_min": 50
+     },
+     "B": {
+      "ang_max": 30,
+      "eolo_max": 450,
+      "grav_max": 800,
+      "grav_min": -200
+     },
+     "C": {
+      "ang_max": 45,
+      "eolo_max": 450,
+      "grav_max": 900,
+      "grav_min": -300
+     },
+     "D": {
+      "ang_max": 90,
+      "eolo_max": 450,
+      "grav_max": 1000,
+      "grav_min": -400
+     },
+     "2A": {
+      "ang_max": 2,
+      "eolo_max": 400,
+      "grav_max": 600,
+      "grav_min": 50
+     },
+     "2B": {
+      "ang_max": 30,
+      "eolo_max": 450,
+      "grav_max": 800,
+      "grav_min": -200
+     },
+     "2C": {
+      "ang_max": 45,
+      "eolo_max": 450,
+      "grav_max": 900,
+      "grav_min": -300
+     },
+     "2D": {
+      "ang_max": 90,
+      "eolo_max": 450,
+      "grav_max": 1000,
+      "grav_min": -400
+     },
+     "PS": {
+      "ang_max": 2,
+      "eolo_max": 250,
+      "grav_max": 350,
+      "grav_min": 50
+     },
+     "PA": {
+      "ang_max": 30,
+      "eolo_max": 250,
+      "grav_max": 400,
+      "grav_min": -100
+     },
+     "PT": {
+      "ang_max": 90,
+      "eolo_max": 250,
+      "grav_max": 450,
+      "grav_min": -200
+     },
+     "E": {
+      "ang_max": 45,
+      "eolo_max": 350,
+      "grav_max": 600,
+      "grav_min": -200
+     },
+     "AA": {
+      "ang_max": 8,
+      "eolo_max": 600,
+      "grav_max": 900,
+      "grav_min": 50
+     },
+     "CR": {
+      "ang_max": 45,
+      "eolo_max": 900,
+      "grav_max": 1300,
+      "grav_min": -300
+     },
+     "4C": {
+      "ang_max": 2,
+      "eolo_max": 350,
+      "grav_max": 500,
+      "grav_min": 50
+     },
+     "MC": {
+      "ang_max": 2,
+      "eolo_max": 200,
+      "grav_max": 300,
+      "grav_min": 50
+     }
+    },
+    "defectos": {
+     "conductor": "477 ACSR HAWK 26/7",
+     "peso_cadena_susp_kgf": 55.0,
+     "peso_cadena_ret_kgf": 110.0,
+     "variante_defecto": 3
+    }
+   },
+   "230": {
+    "nombre": "230 kV · Familia tipo de referencia (GEB A0/A/AA/B/C/D/AT)",
+    "cadena_suspension_m": 2.6,
+    "cadena_retencion_m": 2.9,
+    "notas": "Familia tipo para anteproyecto: todas las dimensiones son SUPUESTAS (RETIE / EN 50341-1). Patas de extensión 1,5 a 9,0 m cada 1,5 m.",
+    "torres": [
+     {
+      "codigo": "2A1",
+      "familia": "2A",
+      "variante": 1,
+      "funcion": "S",
+      "descripcion": "Suspensión",
+      "circuitos": 2,
+      "ang_max": 5,
+      "H": 34.0,
+      "fase_baja": 15.4,
+      "fase_alta": 26.4,
+      "guarda": 34.0,
+      "n_fases": 6,
+      "n_guardas": 2,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -5.5,
+        15.4
+       ],
+       [
+        5.5,
+        15.4
+       ],
+       [
+        -5.5,
+        20.9
+       ],
+       [
+        5.5,
+        20.9
+       ],
+       [
+        -5.5,
+        26.4
+       ],
+       [
+        5.5,
+        26.4
+       ]
+      ],
+      "guardas": [
+       [
+        -3.1,
+        34.0
+       ],
+       [
+        3.1,
+        34.0
+       ]
+      ]
+     },
+     {
+      "codigo": "2A2",
+      "familia": "2A",
+      "variante": 2,
+      "funcion": "S",
+      "descripcion": "Suspensión",
+      "circuitos": 2,
+      "ang_max": 5,
+      "H": 40.0,
+      "fase_baja": 21.4,
+      "fase_alta": 32.4,
+      "guarda": 40.0,
+      "n_fases": 6,
+      "n_guardas": 2,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -5.5,
+        21.4
+       ],
+       [
+        5.5,
+        21.4
+       ],
+       [
+        -5.5,
+        26.9
+       ],
+       [
+        5.5,
+        26.9
+       ],
+       [
+        -5.5,
+        32.4
+       ],
+       [
+        5.5,
+        32.4
+       ]
+      ],
+      "guardas": [
+       [
+        -3.1,
+        40.0
+       ],
+       [
+        3.1,
+        40.0
+       ]
+      ]
+     },
+     {
+      "codigo": "2A3",
+      "familia": "2A",
+      "variante": 3,
+      "funcion": "S",
+      "descripcion": "Suspensión",
+      "circuitos": 2,
+      "ang_max": 5,
+      "H": 46.0,
+      "fase_baja": 27.4,
+      "fase_alta": 38.4,
+      "guarda": 46.0,
+      "n_fases": 6,
+      "n_guardas": 2,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -5.5,
+        27.4
+       ],
+       [
+        5.5,
+        27.4
+       ],
+       [
+        -5.5,
+        32.9
+       ],
+       [
+        5.5,
+        32.9
+       ],
+       [
+        -5.5,
+        38.4
+       ],
+       [
+        5.5,
+        38.4
+       ]
+      ],
+      "guardas": [
+       [
+        -3.1,
+        46.0
+       ],
+       [
+        3.1,
+        46.0
+       ]
+      ]
+     },
+     {
+      "codigo": "2A4",
+      "familia": "2A",
+      "variante": 4,
+      "funcion": "S",
+      "descripcion": "Suspensión",
+      "circuitos": 2,
+      "ang_max": 5,
+      "H": 52.0,
+      "fase_baja": 33.4,
+      "fase_alta": 44.4,
+      "guarda": 52.0,
+      "n_fases": 6,
+      "n_guardas": 2,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -5.5,
+        33.4
+       ],
+       [
+        5.5,
+        33.4
+       ],
+       [
+        -5.5,
+        38.9
+       ],
+       [
+        5.5,
+        38.9
+       ],
+       [
+        -5.5,
+        44.4
+       ],
+       [
+        5.5,
+        44.4
+       ]
+      ],
+      "guardas": [
+       [
+        -3.1,
+        52.0
+       ],
+       [
+        3.1,
+        52.0
+       ]
+      ]
+     },
+     {
+      "codigo": "2B1",
+      "familia": "2B",
+      "variante": 1,
+      "funcion": "R",
+      "descripcion": "Retención liviana y anticascada",
+      "circuitos": 2,
+      "ang_max": 30,
+      "H": 34.0,
+      "fase_baja": 18.0,
+      "fase_alta": 29.0,
+      "guarda": 34.0,
+      "n_fases": 6,
+      "n_guardas": 2,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -8.2,
+        18.0
+       ],
+       [
+        8.2,
+        18.0
+       ],
+       [
+        -8.2,
+        23.5
+       ],
+       [
+        8.2,
+        23.5
+       ],
+       [
+        -8.2,
+        29.0
+       ],
+       [
+        8.2,
+        29.0
+       ]
+      ],
+      "guardas": [
+       [
+        -3.3,
+        34.0
+       ],
+       [
+        3.3,
+        34.0
+       ]
+      ]
+     },
+     {
+      "codigo": "2B2",
+      "familia": "2B",
+      "variante": 2,
+      "funcion": "R",
+      "descripcion": "Retención liviana y anticascada",
+      "circuitos": 2,
+      "ang_max": 30,
+      "H": 40.0,
+      "fase_baja": 24.0,
+      "fase_alta": 35.0,
+      "guarda": 40.0,
+      "n_fases": 6,
+      "n_guardas": 2,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -8.2,
+        24.0
+       ],
+       [
+        8.2,
+        24.0
+       ],
+       [
+        -8.2,
+        29.5
+       ],
+       [
+        8.2,
+        29.5
+       ],
+       [
+        -8.2,
+        35.0
+       ],
+       [
+        8.2,
+        35.0
+       ]
+      ],
+      "guardas": [
+       [
+        -3.3,
+        40.0
+       ],
+       [
+        3.3,
+        40.0
+       ]
+      ]
+     },
+     {
+      "codigo": "2B3",
+      "familia": "2B",
+      "variante": 3,
+      "funcion": "R",
+      "descripcion": "Retención liviana y anticascada",
+      "circuitos": 2,
+      "ang_max": 30,
+      "H": 46.0,
+      "fase_baja": 30.0,
+      "fase_alta": 41.0,
+      "guarda": 46.0,
+      "n_fases": 6,
+      "n_guardas": 2,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -8.2,
+        30.0
+       ],
+       [
+        8.2,
+        30.0
+       ],
+       [
+        -8.2,
+        35.5
+       ],
+       [
+        8.2,
+        35.5
+       ],
+       [
+        -8.2,
+        41.0
+       ],
+       [
+        8.2,
+        41.0
+       ]
+      ],
+      "guardas": [
+       [
+        -3.3,
+        46.0
+       ],
+       [
+        3.3,
+        46.0
+       ]
+      ]
+     },
+     {
+      "codigo": "2B4",
+      "familia": "2B",
+      "variante": 4,
+      "funcion": "R",
+      "descripcion": "Retención liviana y anticascada",
+      "circuitos": 2,
+      "ang_max": 30,
+      "H": 52.0,
+      "fase_baja": 36.0,
+      "fase_alta": 47.0,
+      "guarda": 52.0,
+      "n_fases": 6,
+      "n_guardas": 2,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -8.2,
+        36.0
+       ],
+       [
+        8.2,
+        36.0
+       ],
+       [
+        -8.2,
+        41.5
+       ],
+       [
+        8.2,
+        41.5
+       ],
+       [
+        -8.2,
+        47.0
+       ],
+       [
+        8.2,
+        47.0
+       ]
+      ],
+      "guardas": [
+       [
+        -3.3,
+        52.0
+       ],
+       [
+        3.3,
+        52.0
+       ]
+      ]
+     },
+     {
+      "codigo": "2C1",
+      "familia": "2C",
+      "variante": 1,
+      "funcion": "R",
+      "descripcion": "Retención media",
+      "circuitos": 2,
+      "ang_max": 45,
+      "H": 34.0,
+      "fase_baja": 18.0,
+      "fase_alta": 29.0,
+      "guarda": 34.0,
+      "n_fases": 6,
+      "n_guardas": 2,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -8.3,
+        18.0
+       ],
+       [
+        8.3,
+        18.0
+       ],
+       [
+        -8.3,
+        23.5
+       ],
+       [
+        8.3,
+        23.5
+       ],
+       [
+        -8.3,
+        29.0
+       ],
+       [
+        8.3,
+        29.0
+       ]
+      ],
+      "guardas": [
+       [
+        -3.4,
+        34.0
+       ],
+       [
+        3.4,
+        34.0
+       ]
+      ]
+     },
+     {
+      "codigo": "2C2",
+      "familia": "2C",
+      "variante": 2,
+      "funcion": "R",
+      "descripcion": "Retención media",
+      "circuitos": 2,
+      "ang_max": 45,
+      "H": 40.0,
+      "fase_baja": 24.0,
+      "fase_alta": 35.0,
+      "guarda": 40.0,
+      "n_fases": 6,
+      "n_guardas": 2,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -8.3,
+        24.0
+       ],
+       [
+        8.3,
+        24.0
+       ],
+       [
+        -8.3,
+        29.5
+       ],
+       [
+        8.3,
+        29.5
+       ],
+       [
+        -8.3,
+        35.0
+       ],
+       [
+        8.3,
+        35.0
+       ]
+      ],
+      "guardas": [
+       [
+        -3.4,
+        40.0
+       ],
+       [
+        3.4,
+        40.0
+       ]
+      ]
+     },
+     {
+      "codigo": "2C3",
+      "familia": "2C",
+      "variante": 3,
+      "funcion": "R",
+      "descripcion": "Retención media",
+      "circuitos": 2,
+      "ang_max": 45,
+      "H": 46.0,
+      "fase_baja": 30.0,
+      "fase_alta": 41.0,
+      "guarda": 46.0,
+      "n_fases": 6,
+      "n_guardas": 2,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -8.3,
+        30.0
+       ],
+       [
+        8.3,
+        30.0
+       ],
+       [
+        -8.3,
+        35.5
+       ],
+       [
+        8.3,
+        35.5
+       ],
+       [
+        -8.3,
+        41.0
+       ],
+       [
+        8.3,
+        41.0
+       ]
+      ],
+      "guardas": [
+       [
+        -3.4,
+        46.0
+       ],
+       [
+        3.4,
+        46.0
+       ]
+      ]
+     },
+     {
+      "codigo": "2C4",
+      "familia": "2C",
+      "variante": 4,
+      "funcion": "R",
+      "descripcion": "Retención media",
+      "circuitos": 2,
+      "ang_max": 45,
+      "H": 52.0,
+      "fase_baja": 36.0,
+      "fase_alta": 47.0,
+      "guarda": 52.0,
+      "n_fases": 6,
+      "n_guardas": 2,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -8.3,
+        36.0
+       ],
+       [
+        8.3,
+        36.0
+       ],
+       [
+        -8.3,
+        41.5
+       ],
+       [
+        8.3,
+        41.5
+       ],
+       [
+        -8.3,
+        47.0
+       ],
+       [
+        8.3,
+        47.0
+       ]
+      ],
+      "guardas": [
+       [
+        -3.4,
+        52.0
+       ],
+       [
+        3.4,
+        52.0
+       ]
+      ]
+     },
+     {
+      "codigo": "2D1",
+      "familia": "2D",
+      "variante": 1,
+      "funcion": "T",
+      "descripcion": "Retención pesada y terminal",
+      "circuitos": 2,
+      "ang_max": 60,
+      "H": 34.0,
+      "fase_baja": 18.0,
+      "fase_alta": 29.0,
+      "guarda": 34.0,
+      "n_fases": 6,
+      "n_guardas": 2,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -8.4,
+        18.0
+       ],
+       [
+        8.4,
+        18.0
+       ],
+       [
+        -8.4,
+        23.5
+       ],
+       [
+        8.4,
+        23.5
+       ],
+       [
+        -8.4,
+        29.0
+       ],
+       [
+        8.4,
+        29.0
+       ]
+      ],
+      "guardas": [
+       [
+        -3.5,
+        34.0
+       ],
+       [
+        3.5,
+        34.0
+       ]
+      ]
+     },
+     {
+      "codigo": "2D2",
+      "familia": "2D",
+      "variante": 2,
+      "funcion": "T",
+      "descripcion": "Retención pesada y terminal",
+      "circuitos": 2,
+      "ang_max": 60,
+      "H": 40.0,
+      "fase_baja": 24.0,
+      "fase_alta": 35.0,
+      "guarda": 40.0,
+      "n_fases": 6,
+      "n_guardas": 2,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -8.4,
+        24.0
+       ],
+       [
+        8.4,
+        24.0
+       ],
+       [
+        -8.4,
+        29.5
+       ],
+       [
+        8.4,
+        29.5
+       ],
+       [
+        -8.4,
+        35.0
+       ],
+       [
+        8.4,
+        35.0
+       ]
+      ],
+      "guardas": [
+       [
+        -3.5,
+        40.0
+       ],
+       [
+        3.5,
+        40.0
+       ]
+      ]
+     },
+     {
+      "codigo": "2D3",
+      "familia": "2D",
+      "variante": 3,
+      "funcion": "T",
+      "descripcion": "Retención pesada y terminal",
+      "circuitos": 2,
+      "ang_max": 60,
+      "H": 46.0,
+      "fase_baja": 30.0,
+      "fase_alta": 41.0,
+      "guarda": 46.0,
+      "n_fases": 6,
+      "n_guardas": 2,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -8.4,
+        30.0
+       ],
+       [
+        8.4,
+        30.0
+       ],
+       [
+        -8.4,
+        35.5
+       ],
+       [
+        8.4,
+        35.5
+       ],
+       [
+        -8.4,
+        41.0
+       ],
+       [
+        8.4,
+        41.0
+       ]
+      ],
+      "guardas": [
+       [
+        -3.5,
+        46.0
+       ],
+       [
+        3.5,
+        46.0
+       ]
+      ]
+     },
+     {
+      "codigo": "2D4",
+      "familia": "2D",
+      "variante": 4,
+      "funcion": "T",
+      "descripcion": "Retención pesada y terminal",
+      "circuitos": 2,
+      "ang_max": 60,
+      "H": 52.0,
+      "fase_baja": 36.0,
+      "fase_alta": 47.0,
+      "guarda": 52.0,
+      "n_fases": 6,
+      "n_guardas": 2,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -8.4,
+        36.0
+       ],
+       [
+        8.4,
+        36.0
+       ],
+       [
+        -8.4,
+        41.5
+       ],
+       [
+        8.4,
+        41.5
+       ],
+       [
+        -8.4,
+        47.0
+       ],
+       [
+        8.4,
+        47.0
+       ]
+      ],
+      "guardas": [
+       [
+        -3.5,
+        52.0
+       ],
+       [
+        3.5,
+        52.0
+       ]
+      ]
+     },
+     {
+      "codigo": "A0",
+      "familia": "A",
+      "variante": 0,
+      "funcion": "S",
+      "descripcion": "Suspensión",
+      "circuitos": 1,
+      "ang_max": 5,
+      "H": 40.0,
+      "fase_baja": 21.4,
+      "fase_alta": 32.4,
+      "guarda": 40.0,
+      "n_fases": 6,
+      "n_guardas": 2,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -5.2,
+        21.4
+       ],
+       [
+        5.2,
+        21.4
+       ],
+       [
+        -5.2,
+        26.9
+       ],
+       [
+        5.2,
+        26.9
+       ],
+       [
+        -5.2,
+        32.4
+       ],
+       [
+        5.2,
+        32.4
+       ]
+      ],
+      "guardas": [
+       [
+        -3.0,
+        40.0
+       ],
+       [
+        3.0,
+        40.0
+       ]
+      ]
+     },
+     {
+      "codigo": "A1",
+      "familia": "A",
+      "variante": 1,
+      "funcion": "S",
+      "descripcion": "Suspensión",
+      "circuitos": 1,
+      "ang_max": 5,
+      "H": 32.5,
+      "fase_baja": 15.4,
+      "fase_alta": 21.4,
+      "guarda": 32.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -4.75,
+        15.4
+       ],
+       [
+        4.75,
+        18.4
+       ],
+       [
+        -4.75,
+        21.4
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        32.5
+       ]
+      ]
+     },
+     {
+      "codigo": "A2",
+      "familia": "A",
+      "variante": 2,
+      "funcion": "S",
+      "descripcion": "Suspensión",
+      "circuitos": 1,
+      "ang_max": 5,
+      "H": 38.5,
+      "fase_baja": 21.4,
+      "fase_alta": 27.4,
+      "guarda": 38.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -4.75,
+        21.4
+       ],
+       [
+        4.75,
+        24.4
+       ],
+       [
+        -4.75,
+        27.4
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        38.5
+       ]
+      ]
+     },
+     {
+      "codigo": "A3",
+      "familia": "A",
+      "variante": 3,
+      "funcion": "S",
+      "descripcion": "Suspensión",
+      "circuitos": 1,
+      "ang_max": 5,
+      "H": 44.5,
+      "fase_baja": 27.4,
+      "fase_alta": 33.4,
+      "guarda": 44.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -4.75,
+        27.4
+       ],
+       [
+        4.75,
+        30.4
+       ],
+       [
+        -4.75,
+        33.4
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        44.5
+       ]
+      ]
+     },
+     {
+      "codigo": "A4",
+      "familia": "A",
+      "variante": 4,
+      "funcion": "S",
+      "descripcion": "Suspensión",
+      "circuitos": 1,
+      "ang_max": 5,
+      "H": 50.5,
+      "fase_baja": 33.4,
+      "fase_alta": 39.4,
+      "guarda": 50.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -4.75,
+        33.4
+       ],
+       [
+        4.75,
+        36.4
+       ],
+       [
+        -4.75,
+        39.4
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        50.5
+       ]
+      ]
+     },
+     {
+      "codigo": "A5",
+      "familia": "A",
+      "variante": 5,
+      "funcion": "S",
+      "descripcion": "Suspensión",
+      "circuitos": 1,
+      "ang_max": 5,
+      "H": 56.5,
+      "fase_baja": 39.4,
+      "fase_alta": 45.4,
+      "guarda": 56.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -4.75,
+        39.4
+       ],
+       [
+        4.75,
+        42.4
+       ],
+       [
+        -4.75,
+        45.4
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        56.5
+       ]
+      ]
+     },
+     {
+      "codigo": "AA",
+      "familia": "AA",
+      "variante": null,
+      "funcion": "S",
+      "descripcion": "Suspensión pesada",
+      "circuitos": 2,
+      "ang_max": 8,
+      "H": 46.0,
+      "fase_baja": 27.4,
+      "fase_alta": 38.4,
+      "guarda": 46.0,
+      "n_fases": 6,
+      "n_guardas": 2,
+      "patas": true,
+      "estado": "Opcional",
+      "fases": [
+       [
+        -6.1,
+        27.4
+       ],
+       [
+        6.1,
+        27.4
+       ],
+       [
+        -6.1,
+        32.9
+       ],
+       [
+        6.1,
+        32.9
+       ],
+       [
+        -6.1,
+        38.4
+       ],
+       [
+        6.1,
+        38.4
+       ]
+      ],
+      "guardas": [
+       [
+        -3.3,
+        46.0
+       ],
+       [
+        3.3,
+        46.0
+       ]
+      ]
+     },
+     {
+      "codigo": "AT",
+      "familia": "AT",
+      "variante": null,
+      "funcion": "S",
+      "descripcion": "Transposición",
+      "circuitos": 2,
+      "ang_max": 5,
+      "H": 46.0,
+      "fase_baja": 30.0,
+      "fase_alta": 41.0,
+      "guarda": 46.0,
+      "n_fases": 6,
+      "n_guardas": 2,
+      "patas": true,
+      "estado": "Opcional",
+      "fases": [
+       [
+        -8.3,
+        30.0
+       ],
+       [
+        8.3,
+        30.0
+       ],
+       [
+        -8.3,
+        35.5
+       ],
+       [
+        8.3,
+        35.5
+       ],
+       [
+        -8.3,
+        41.0
+       ],
+       [
+        8.3,
+        41.0
+       ]
+      ],
+      "guardas": [
+       [
+        -3.4,
+        46.0
+       ],
+       [
+        3.4,
+        46.0
+       ]
+      ]
+     },
+     {
+      "codigo": "B1",
+      "familia": "B",
+      "variante": 1,
+      "funcion": "R",
+      "descripcion": "Retención liviana y anticascada",
+      "circuitos": 1,
+      "ang_max": 30,
+      "H": 32.5,
+      "fase_baja": 18.0,
+      "fase_alta": 24.0,
+      "guarda": 32.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -7.4,
+        18.0
+       ],
+       [
+        7.4,
+        21.0
+       ],
+       [
+        -7.4,
+        24.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        32.5
+       ]
+      ]
+     },
+     {
+      "codigo": "B2",
+      "familia": "B",
+      "variante": 2,
+      "funcion": "R",
+      "descripcion": "Retención liviana y anticascada",
+      "circuitos": 1,
+      "ang_max": 30,
+      "H": 38.5,
+      "fase_baja": 24.0,
+      "fase_alta": 30.0,
+      "guarda": 38.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -7.4,
+        24.0
+       ],
+       [
+        7.4,
+        27.0
+       ],
+       [
+        -7.4,
+        30.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        38.5
+       ]
+      ]
+     },
+     {
+      "codigo": "B3",
+      "familia": "B",
+      "variante": 3,
+      "funcion": "R",
+      "descripcion": "Retención liviana y anticascada",
+      "circuitos": 1,
+      "ang_max": 30,
+      "H": 44.5,
+      "fase_baja": 30.0,
+      "fase_alta": 36.0,
+      "guarda": 44.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -7.4,
+        30.0
+       ],
+       [
+        7.4,
+        33.0
+       ],
+       [
+        -7.4,
+        36.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        44.5
+       ]
+      ]
+     },
+     {
+      "codigo": "B4",
+      "familia": "B",
+      "variante": 4,
+      "funcion": "R",
+      "descripcion": "Retención liviana y anticascada",
+      "circuitos": 1,
+      "ang_max": 30,
+      "H": 50.5,
+      "fase_baja": 36.0,
+      "fase_alta": 42.0,
+      "guarda": 50.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -7.4,
+        36.0
+       ],
+       [
+        7.4,
+        39.0
+       ],
+       [
+        -7.4,
+        42.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        50.5
+       ]
+      ]
+     },
+     {
+      "codigo": "B5",
+      "familia": "B",
+      "variante": 5,
+      "funcion": "R",
+      "descripcion": "Retención liviana y anticascada",
+      "circuitos": 1,
+      "ang_max": 30,
+      "H": 56.5,
+      "fase_baja": 42.0,
+      "fase_alta": 48.0,
+      "guarda": 56.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -7.4,
+        42.0
+       ],
+       [
+        7.4,
+        45.0
+       ],
+       [
+        -7.4,
+        48.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        56.5
+       ]
+      ]
+     },
+     {
+      "codigo": "C1",
+      "familia": "C",
+      "variante": 1,
+      "funcion": "R",
+      "descripcion": "Retención media",
+      "circuitos": 1,
+      "ang_max": 45,
+      "H": 32.5,
+      "fase_baja": 18.0,
+      "fase_alta": 24.0,
+      "guarda": 32.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -7.5,
+        18.0
+       ],
+       [
+        7.5,
+        21.0
+       ],
+       [
+        -7.5,
+        24.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        32.5
+       ]
+      ]
+     },
+     {
+      "codigo": "C2",
+      "familia": "C",
+      "variante": 2,
+      "funcion": "R",
+      "descripcion": "Retención media",
+      "circuitos": 1,
+      "ang_max": 45,
+      "H": 38.5,
+      "fase_baja": 24.0,
+      "fase_alta": 30.0,
+      "guarda": 38.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -7.5,
+        24.0
+       ],
+       [
+        7.5,
+        27.0
+       ],
+       [
+        -7.5,
+        30.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        38.5
+       ]
+      ]
+     },
+     {
+      "codigo": "C3",
+      "familia": "C",
+      "variante": 3,
+      "funcion": "R",
+      "descripcion": "Retención media",
+      "circuitos": 1,
+      "ang_max": 45,
+      "H": 44.5,
+      "fase_baja": 30.0,
+      "fase_alta": 36.0,
+      "guarda": 44.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -7.5,
+        30.0
+       ],
+       [
+        7.5,
+        33.0
+       ],
+       [
+        -7.5,
+        36.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        44.5
+       ]
+      ]
+     },
+     {
+      "codigo": "C4",
+      "familia": "C",
+      "variante": 4,
+      "funcion": "R",
+      "descripcion": "Retención media",
+      "circuitos": 1,
+      "ang_max": 45,
+      "H": 50.5,
+      "fase_baja": 36.0,
+      "fase_alta": 42.0,
+      "guarda": 50.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -7.5,
+        36.0
+       ],
+       [
+        7.5,
+        39.0
+       ],
+       [
+        -7.5,
+        42.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        50.5
+       ]
+      ]
+     },
+     {
+      "codigo": "C5",
+      "familia": "C",
+      "variante": 5,
+      "funcion": "R",
+      "descripcion": "Retención media",
+      "circuitos": 1,
+      "ang_max": 45,
+      "H": 56.5,
+      "fase_baja": 42.0,
+      "fase_alta": 48.0,
+      "guarda": 56.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -7.5,
+        42.0
+       ],
+       [
+        7.5,
+        45.0
+       ],
+       [
+        -7.5,
+        48.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        56.5
+       ]
+      ]
+     },
+     {
+      "codigo": "CR",
+      "familia": "CR",
+      "variante": null,
+      "funcion": "R",
+      "descripcion": "Cruce especial",
+      "circuitos": 2,
+      "ang_max": 45,
+      "H": 72.0,
+      "fase_baja": 56.0,
+      "fase_alta": 67.0,
+      "guarda": 72.0,
+      "n_fases": 6,
+      "n_guardas": 2,
+      "patas": true,
+      "estado": "Opcional",
+      "fases": [
+       [
+        -8.8,
+        56.0
+       ],
+       [
+        8.8,
+        56.0
+       ],
+       [
+        -8.8,
+        61.5
+       ],
+       [
+        8.8,
+        61.5
+       ],
+       [
+        -8.8,
+        67.0
+       ],
+       [
+        8.8,
+        67.0
+       ]
+      ],
+      "guardas": [
+       [
+        -3.5,
+        72.0
+       ],
+       [
+        3.5,
+        72.0
+       ]
+      ]
+     },
+     {
+      "codigo": "D1",
+      "familia": "D",
+      "variante": 1,
+      "funcion": "T",
+      "descripcion": "Retención pesada y terminal",
+      "circuitos": 1,
+      "ang_max": 60,
+      "H": 32.5,
+      "fase_baja": 18.0,
+      "fase_alta": 24.0,
+      "guarda": 32.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -7.6,
+        18.0
+       ],
+       [
+        7.6,
+        21.0
+       ],
+       [
+        -7.6,
+        24.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        32.5
+       ]
+      ]
+     },
+     {
+      "codigo": "D2",
+      "familia": "D",
+      "variante": 2,
+      "funcion": "T",
+      "descripcion": "Retención pesada y terminal",
+      "circuitos": 1,
+      "ang_max": 60,
+      "H": 38.5,
+      "fase_baja": 24.0,
+      "fase_alta": 30.0,
+      "guarda": 38.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -7.6,
+        24.0
+       ],
+       [
+        7.6,
+        27.0
+       ],
+       [
+        -7.6,
+        30.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        38.5
+       ]
+      ]
+     },
+     {
+      "codigo": "D3",
+      "familia": "D",
+      "variante": 3,
+      "funcion": "T",
+      "descripcion": "Retención pesada y terminal",
+      "circuitos": 1,
+      "ang_max": 60,
+      "H": 44.5,
+      "fase_baja": 30.0,
+      "fase_alta": 36.0,
+      "guarda": 44.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -7.6,
+        30.0
+       ],
+       [
+        7.6,
+        33.0
+       ],
+       [
+        -7.6,
+        36.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        44.5
+       ]
+      ]
+     },
+     {
+      "codigo": "D4",
+      "familia": "D",
+      "variante": 4,
+      "funcion": "T",
+      "descripcion": "Retención pesada y terminal",
+      "circuitos": 1,
+      "ang_max": 60,
+      "H": 50.5,
+      "fase_baja": 36.0,
+      "fase_alta": 42.0,
+      "guarda": 50.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -7.6,
+        36.0
+       ],
+       [
+        7.6,
+        39.0
+       ],
+       [
+        -7.6,
+        42.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        50.5
+       ]
+      ]
+     },
+     {
+      "codigo": "D5",
+      "familia": "D",
+      "variante": 5,
+      "funcion": "T",
+      "descripcion": "Retención pesada y terminal",
+      "circuitos": 1,
+      "ang_max": 60,
+      "H": 56.5,
+      "fase_baja": 42.0,
+      "fase_alta": 48.0,
+      "guarda": 56.5,
+      "n_fases": 3,
+      "n_guardas": 1,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -7.6,
+        42.0
+       ],
+       [
+        7.6,
+        45.0
+       ],
+       [
+        -7.6,
+        48.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        56.5
+       ]
+      ]
+     },
+     {
+      "codigo": "E",
+      "familia": "E",
+      "variante": null,
+      "funcion": "R",
+      "descripcion": "Derivación en T",
+      "circuitos": 2,
+      "ang_max": 45,
+      "H": 36.0,
+      "fase_baja": 20.0,
+      "fase_alta": 30.0,
+      "guarda": 35.0,
+      "n_fases": 6,
+      "n_guardas": 2,
+      "patas": true,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -8.2,
+        20.0
+       ],
+       [
+        8.2,
+        20.0
+       ],
+       [
+        -8.2,
+        25.0
+       ],
+       [
+        8.2,
+        25.0
+       ],
+       [
+        -8.2,
+        30.0
+       ],
+       [
+        8.2,
+        30.0
+       ]
+      ],
+      "guardas": [
+       [
+        -3.9,
+        35.0
+       ],
+       [
+        3.9,
+        35.0
+       ]
+      ]
+     },
+     {
+      "codigo": "MC",
+      "familia": "MC",
+      "variante": null,
+      "funcion": "S",
+      "descripcion": "Monopolo compacto",
+      "circuitos": 2,
+      "ang_max": 2,
+      "H": 40.0,
+      "fase_baja": 26.0,
+      "fase_alta": 35.0,
+      "guarda": 40.3,
+      "n_fases": 6,
+      "n_guardas": 1,
+      "patas": false,
+      "estado": "Opcional",
+      "fases": [
+       [
+        -2.9,
+        26.0
+       ],
+       [
+        2.9,
+        26.0
+       ],
+       [
+        -2.9,
+        30.5
+       ],
+       [
+        2.9,
+        30.5
+       ],
+       [
+        -2.9,
+        35.0
+       ],
+       [
+        2.9,
+        35.0
+       ]
+      ],
+      "guardas": [
+       [
+        0.0,
+        40.3
+       ]
+      ]
+     },
+     {
+      "codigo": "PA",
+      "familia": "PA",
+      "variante": null,
+      "funcion": "R",
+      "descripcion": "Poste ángulo doble circuito",
+      "circuitos": 2,
+      "ang_max": 30,
+      "H": 48.0,
+      "fase_baja": 32.0,
+      "fase_alta": 42.0,
+      "guarda": 47.0,
+      "n_fases": 6,
+      "n_guardas": 2,
+      "patas": false,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -7.45,
+        32.0
+       ],
+       [
+        7.45,
+        32.0
+       ],
+       [
+        -7.45,
+        37.0
+       ],
+       [
+        7.45,
+        37.0
+       ],
+       [
+        -7.45,
+        42.0
+       ],
+       [
+        7.45,
+        42.0
+       ]
+      ],
+      "guardas": [
+       [
+        -2.75,
+        47.0
+       ],
+       [
+        2.75,
+        47.0
+       ]
+      ]
+     },
+     {
+      "codigo": "PS",
+      "familia": "PS",
+      "variante": null,
+      "funcion": "S",
+      "descripcion": "Poste suspensión doble circuito",
+      "circuitos": 2,
+      "ang_max": 2,
+      "H": 48.0,
+      "fase_baja": 29.4,
+      "fase_alta": 39.4,
+      "guarda": 47.0,
+      "n_fases": 6,
+      "n_guardas": 2,
+      "patas": false,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -4.55,
+        29.4
+       ],
+       [
+        4.55,
+        29.4
+       ],
+       [
+        -4.55,
+        34.4
+       ],
+       [
+        4.55,
+        34.4
+       ],
+       [
+        -4.55,
+        39.4
+       ],
+       [
+        4.55,
+        39.4
+       ]
+      ],
+      "guardas": [
+       [
+        -2.75,
+        47.0
+       ],
+       [
+        2.75,
+        47.0
+       ]
+      ]
+     },
+     {
+      "codigo": "PT",
+      "familia": "PT",
+      "variante": null,
+      "funcion": "T",
+      "descripcion": "Poste terminal / transición",
+      "circuitos": 2,
+      "ang_max": 90,
+      "H": 48.0,
+      "fase_baja": 32.0,
+      "fase_alta": 42.0,
+      "guarda": 47.0,
+      "n_fases": 6,
+      "n_guardas": 2,
+      "patas": false,
+      "estado": "Tipo supuesto",
+      "fases": [
+       [
+        -7.45,
+        32.0
+       ],
+       [
+        7.45,
+        32.0
+       ],
+       [
+        -7.45,
+        37.0
+       ],
+       [
+        7.45,
+        37.0
+       ],
+       [
+        -7.45,
+        42.0
+       ],
+       [
+        7.45,
+        42.0
+       ]
+      ],
+      "guardas": [
+       [
+        -2.75,
+        47.0
+       ],
+       [
+        2.75,
+        47.0
+       ]
+      ]
+     }
+    ],
+    "limites": {
+     "A": {
+      "ang_max": 5,
+      "eolo_max": 450,
+      "grav_max": 700,
+      "grav_min": 80
+     },
+     "B": {
+      "ang_max": 30,
+      "eolo_max": 500,
+      "grav_max": 900,
+      "grav_min": -200
+     },
+     "C": {
+      "ang_max": 45,
+      "eolo_max": 500,
+      "grav_max": 1000,
+      "grav_min": -300
+     },
+     "D": {
+      "ang_max": 60,
+      "eolo_max": 500,
+      "grav_max": 1100,
+      "grav_min": -400
+     },
+     "2A": {
+      "ang_max": 5,
+      "eolo_max": 450,
+      "grav_max": 700,
+      "grav_min": 80
+     },
+     "2B": {
+      "ang_max": 30,
+      "eolo_max": 500,
+      "grav_max": 900,
+      "grav_min": -200
+     },
+     "2C": {
+      "ang_max": 45,
+      "eolo_max": 500,
+      "grav_max": 1000,
+      "grav_min": -300
+     },
+     "2D": {
+      "ang_max": 60,
+      "eolo_max": 500,
+      "grav_max": 1100,
+      "grav_min": -400
+     },
+     "PS": {
+      "ang_max": 2,
+      "eolo_max": 300,
+      "grav_max": 400,
+      "grav_min": 50
+     },
+     "PA": {
+      "ang_max": 30,
+      "eolo_max": 300,
+      "grav_max": 450,
+      "grav_min": -100
+     },
+     "PT": {
+      "ang_max": 90,
+      "eolo_max": 300,
+      "grav_max": 500,
+      "grav_min": -200
+     },
+     "E": {
+      "ang_max": 45,
+      "eolo_max": 400,
+      "grav_max": 700,
+      "grav_min": -200
+     },
+     "A0": {
+      "ang_max": 0.5,
+      "eolo_max": 350,
+      "grav_max": 500,
+      "grav_min": 80
+     },
+     "AA": {
+      "ang_max": 8,
+      "eolo_max": 650,
+      "grav_max": 1000,
+      "grav_min": 50
+     },
+     "AT": {
+      "ang_max": 5,
+      "eolo_max": 450,
+      "grav_max": 700,
+      "grav_min": 80
+     },
+     "CR": {
+      "ang_max": 45,
+      "eolo_max": 1000,
+      "grav_max": 1500,
+      "grav_min": -300
+     },
+     "MC": {
+      "ang_max": 2,
+      "eolo_max": 250,
+      "grav_max": 350,
+      "grav_min": 50
+     }
+    },
+    "defectos": {
+     "conductor": "795 ACSR DRAKE 26/7",
+     "peso_cadena_susp_kgf": 95.0,
+     "peso_cadena_ret_kgf": 190.0,
+     "variante_defecto": 3
+    }
+   }
+  },
+  "series": {
+   "sencillo": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "doble": [
+    "2A",
+    "2B",
+    "2C",
+    "2D"
+   ],
+   "postes": [
+    "PS",
+    "PA",
+    "PT"
+   ]
+  },
+  "patas": [
+   0.0,
+   1.5,
+   3.0,
+   4.5,
+   6.0,
+   7.5,
+   9.0
+  ],
+  "distancias": {
+   "vias": {
+    "descripcion": "Cruces con carreteras, calles y áreas con tráfico vehicular",
+    "valores": {
+     "115": 6.1,
+     "230": 8.5
+    }
+   },
+   "bosque_control": {
+    "descripcion": "Bosques, cultivos y pastos con control de altura de copas",
+    "valores": {
+     "115": 6.1,
+     "230": 6.8
+    }
+   },
+   "bosque_sin_control": {
+    "descripcion": "Bosques sin control del crecimiento, maquinaria alta o ferrocarril sin electrificar",
+    "valores": {
+     "115": 8.6,
+     "230": 9.3
+    }
+   },
+   "rio_no_navegable": {
+    "descripcion": "Ríos o canales no aptos para embarcaciones de más de 2 m",
+    "valores": {
+     "115": 5.6,
+     "230": 6.3
+    }
+   },
+   "rio_navegable": {
+    "descripcion": "Ríos o canales navegables (embarcaciones de 2 a 7 m)",
+    "valores": {
+     "115": 10.6,
+     "230": 11.3
+    }
+   }
+  },
+  "guardas": {
+   "EHS 3/8\" (acero galvanizado, 7 hilos)": {
+    "nombre": "EHS 3/8\"",
+    "seccion_mm2": 51.08,
+    "carga_rotura_kgf": 6985.0,
+    "peso_kgf_m": 0.406,
+    "modulo_elasticidad": 18600.0,
+    "coef_dilatacion": 1.15e-05,
+    "diametro_mm": 9.52
+   },
+   "EHS 5/16\" (acero galvanizado, 7 hilos)": {
+    "nombre": "EHS 5/16\"",
+    "seccion_mm2": 37.6,
+    "carga_rotura_kgf": 5080.0,
+    "peso_kgf_m": 0.305,
+    "modulo_elasticidad": 18600.0,
+    "coef_dilatacion": 1.15e-05,
+    "diametro_mm": 7.94
+   },
+   "Alumoweld 7 N.º 8 (7#8 AW)": {
+    "nombre": "7#8 Alumoweld",
+    "seccion_mm2": 58.56,
+    "carga_rotura_kgf": 7226.0,
+    "peso_kgf_m": 0.39,
+    "modulo_elasticidad": 16500.0,
+    "coef_dilatacion": 1.3e-05,
+    "diametro_mm": 9.78
+   },
+   "OPGW 48 fibras (típico)": {
+    "nombre": "OPGW 48F",
+    "seccion_mm2": 110.0,
+    "carga_rotura_kgf": 8200.0,
+    "peso_kgf_m": 0.58,
+    "modulo_elasticidad": 12800.0,
+    "coef_dilatacion": 1.45e-05,
+    "diametro_mm": 14.0
+   }
+  },
+  "conductores_at": [
+   "266.8 ACSR PARTRIDGE 26/7",
+   "336.4 ACSR LINNET 26/7",
+   "397.5 ACSR IBIS 26/7",
+   "477 ACSR HAWK 26/7",
+   "636 ACSR GROSBEAK 26/7",
+   "795 ACSR DRAKE 26/7",
+   "954 ACSR RAIL 45/7",
+   "1113 ACSR BLUEJAY 45/7"
+  ]
+ }
 }

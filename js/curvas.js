@@ -8,12 +8,12 @@ import { SISTEMAS, proyectar } from './geo-ligero.js?v=2';
 
 // ------------------------------------------------------------------ lectura de archivos
 async function descomprimir(bytes) { // deflate «raw» (ZIP)
-  if (typeof DecompressionStream === 'undefined') throw new Error('Este navegador no abre .zip: seleccione juntos los archivos .shp, .dbf y .prj.');
+  if (typeof DecompressionStream === 'undefined') throw new Error('Este navegador no abre archivos comprimidos (.zip/.kmz): actualícelo o use el .shp/.kml sin comprimir.');
   const ds = new DecompressionStream('deflate-raw');
   const out = new Response(new Blob([bytes]).stream().pipeThrough(ds));
   return new Uint8Array(await out.arrayBuffer());
 }
-async function leerZip(buf) {
+export async function leerZip(buf, filtro = /\.(shp|dbf|prj)$/i) {
   const dv = new DataView(buf), u8 = new Uint8Array(buf), archivos = {};
   let eocd = -1;
   for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
@@ -25,7 +25,7 @@ async function leerZip(buf) {
     const ln = dv.getUint16(p + 28, true), le = dv.getUint16(p + 30, true), lc = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
     const nombre = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + ln));
     p += 46 + ln + le + lc;
-    if (!/\.(shp|dbf|prj)$/i.test(nombre) || /__MACOSX/.test(nombre)) continue;
+    if (!filtro.test(nombre) || /__MACOSX/.test(nombre)) continue;
     const ini = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true);
     const datos = u8.subarray(ini, ini + tam);
     archivos[nombre] = metodo === 0 ? datos.slice() : metodo === 8 ? await descomprimir(datos) : null;

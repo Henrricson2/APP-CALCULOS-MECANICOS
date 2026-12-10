@@ -53,6 +53,15 @@ def _vanos_circuitos(res, i: int, j: int):
 _ESCALAS = [100, 125, 200, 250, 500, 750, 1000, 1250, 1500, 2000, 2500, 5000, 7500, 10000, 20000, 25000, 50000]
 
 
+def _torres_at(res) -> list[dict]:
+    if not getattr(res, "at", None):
+        return []
+    from .alta_tension import geometria_perfil
+    if "_geo" not in res.at:
+        res.at["_geo"] = geometria_perfil(res, 60)
+    return res.at["_geo"]["torres"]
+
+
 def _rango_y(res: ResultadoPlantillado, i: int, j: int) -> tuple[float, float]:
     """Cotas mínima y máxima a dibujar para los vanos [i, j)."""
     ys = []
@@ -60,6 +69,8 @@ def _rango_y(res: ResultadoPlantillado, i: int, j: int) -> tuple[float, float]:
         ys += [float(c.y1), float(c.y2), float(c.y(c.x_flecha_maxima)), float(cf.y(cf.x_flecha_maxima))]
     for _, _, _, c in _vanos_circuitos(res, i, j):
         ys += [float(c.y1), float(c.y2), float(c.y(c.x_flecha_maxima))]
+    for t in _torres_at(res)[i:j + 1]:
+        ys.append(t["base"] + t["H"] + 1)
     ap = res.apoyos
     ys += list(ap["Cota Y (m)"].iloc[i:j + 1]) + list(ap["Cota amarre (m)"].iloc[i:j + 1])
     if res.datos.terreno is not None or res.datos.y_es_terreno:
@@ -139,6 +150,19 @@ def dibujar_perfil(ax, res: ResultadoPlantillado, inicio: int, fin: int, escala=
         if fila.get("Cumple distancia") == "NO":
             ax.plot(fila["X dist. mín."], c.y(fila["X dist. mín."]), "x", color="red", ms=10, mew=2)
 
+    # alta tensión: torres (cotas de fases y guarda) y cable de guarda
+    if getattr(res, "at", None):
+        ts = _torres_at(res)
+        for t in ts[inicio:fin + 1]:
+            ax.plot([t["x"] - 2, t["x"], t["x"] + 2], [t["base"], t["base"] + t["H"], t["base"]], color="#5b6b7a", lw=0.9)
+            for hf in t["fases"]:
+                ax.plot([t["x"] - 4, t["x"] + 4], [t["base"] + hf] * 2, color="#5b6b7a", lw=1.0)
+            ax.annotate(t["codigo"], (t["x"], t["base"] + t["H"]), xytext=(0, 4), textcoords="offset points",
+                        ha="center", fontsize=6.5, color="#5b6b7a")
+        for k, cg in enumerate(res.at["res_guarda"].catenarias[inicio:fin]):
+            x, y = cg.muestrear(npts)
+            ax.plot(x, y, color="#2e7d32", lw=1.1, ls="--", label="Cable de guarda" if k == 0 else None)
+
     vistos = set()
     for n, cr, k, c in _vanos_circuitos(res, inicio, fin):
         col = COLORES_CIRCUITOS[n % len(COLORES_CIRCUITOS)]
@@ -216,11 +240,7 @@ def _tabla_parametros(res: ResultadoPlantillado) -> pd.DataFrame:
     return pd.DataFrame(filas, columns=["Parámetro", "Valor"])
 
 
-def exportar_excel(res: ResultadoPlantillado, ruta: str | Path) -> Path:
-    from openpyxl.styles import Alignment, Font, PatternFill
-    from openpyxl.utils import get_column_letter
-
-    ruta = Path(ruta)
+def _hojas_excel(res: ResultadoPlantillado) -> dict:
     p = res.proyecto
     hojas = {
         "Resumen": pd.DataFrame(list(res.resumen.items()), columns=["Concepto", "Valor"]),
@@ -230,6 +250,10 @@ def exportar_excel(res: ResultadoPlantillado, ruta: str | Path) -> Path:
     }
     if getattr(res, "postes", None) is not None:
         hojas["Postes y templetes"] = res.postes
+    if getattr(res, "at", None):
+        hojas["Torres"] = res.at["tabla_torres"]
+        hojas["Árbol de cargas"] = res.at["cargas"]
+        hojas["Cable de guarda"] = res.at["guarda"]
     if getattr(res, "tabla_circuitos", None) is not None:
         hojas["Circuitos"] = res.tabla_circuitos
         if res.separaciones is not None:
@@ -250,7 +274,35 @@ def exportar_excel(res: ResultadoPlantillado, ruta: str | Path) -> Path:
                                                   p.criterios.fluencia_delta_t_c)
     hojas["Advertencias"] = pd.DataFrame({"Advertencia": res.advertencias or ["Sin advertencias"]})
     hojas["Parámetros"] = _tabla_parametros(res)
+    return hojas
 
+
+def _hojas_red(tramos) -> dict:
+    """Varios tramos en un solo libro: cada hoja junta los tramos con una columna «Tramo»."""
+    filas = []
+    for nombre, r in tramos:
+        s = r.resumen
+        filas.append({"Tramo": nombre, "Conductor": r.proyecto.conductor.nombre,
+                      **{k: s.get(k) for k in ("Número de vanos", "Longitud horizontal (m)", "Vanos que no cumplen distancia",
+                                               "Apoyos con arrancamiento", "Postes que requieren templete", "Torres que no cumplen")
+                         if k in s},
+                      "Advertencias": len(r.advertencias or [])})
+    hojas = {"Red": pd.DataFrame(filas)}
+    for nombre, r in tramos:
+        for hoja, df in _hojas_excel(r).items():
+            df = df.copy()
+            df.insert(0, "Tramo", nombre)
+            hojas[hoja] = df if hoja not in hojas else pd.concat([hojas[hoja], df], ignore_index=True)
+    return hojas
+
+
+def exportar_excel(res: ResultadoPlantillado | None, ruta: str | Path, tramos=None) -> Path:
+    """`tramos` = [(nombre, resultado), …] para exportar una red de varios tramos en un solo libro."""
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
+    ruta = Path(ruta)
+    hojas = _hojas_red(tramos) if tramos else _hojas_excel(res)
     with pd.ExcelWriter(ruta, engine="openpyxl") as xw:
         for nombre, df in hojas.items():
             df.to_excel(xw, sheet_name=nombre, index=False)
@@ -278,69 +330,86 @@ def exportar_excel(res: ResultadoPlantillado, ruta: str | Path) -> Path:
 # ===========================================================================
 # PDF
 # ===========================================================================
-def exportar_pdf(res: ResultadoPlantillado, ruta: str | Path) -> Path:
+def exportar_pdf(res: ResultadoPlantillado | None, ruta: str | Path, tramos=None) -> Path:
+    """`tramos` = [(nombre, resultado), …]: una memoria con todos los tramos de la red."""
     import matplotlib
     matplotlib.use("Agg", force=False)
     import matplotlib.pyplot as plt
     from matplotlib.backends.backend_pdf import PdfPages
 
     ruta = Path(ruta)
+    lista = tramos or [(None, res)]
     with PdfPages(ruta) as pdf:
-        # --- portada / resumen
-        fig = plt.figure(figsize=(16.54, 11.69))  # A3 horizontal
-        fig.text(0.05, 0.93, res.proyecto.nombre, fontsize=20, fontweight="bold")
-        fig.text(0.05, 0.89, "Memoria de plantillado y cálculo mecánico de conductores",
-                 fontsize=13)
-        ax = fig.add_axes([0.05, 0.38, 0.42, 0.48]); ax.axis("off")
-        t = ax.table(cellText=[[k, str(v)] for k, v in res.resumen.items() if k != "Archivo"],
-                     colLabels=["Concepto", "Valor"], loc="upper left", cellLoc="left",
-                     colWidths=[0.62, 0.38])
-        t.auto_set_font_size(False); t.set_fontsize(9); t.scale(1, 1.4)
-        ax2 = fig.add_axes([0.52, 0.38, 0.45, 0.48]); ax2.axis("off")
-        sec = tabla_secciones(res)
-        cols = [c for c in sec.columns if not c.startswith("%")][:9]
-        t2 = ax2.table(cellText=sec[cols].astype(str).values.tolist(), colLabels=cols,
-                       loc="upper left", cellLoc="center")
-        t2.auto_set_font_size(False); t2.set_fontsize(7.5); t2.scale(1, 1.4)
-        adv = res.advertencias[:22]
-        fig.text(0.05, 0.33, "Advertencias", fontsize=12, fontweight="bold")
-        fig.text(0.05, 0.31, "\n".join(f"• {a[:190]}" for a in adv) or "Sin advertencias",
-                 fontsize=7.5, va="top")
+        if len(lista) > 1:   # portada de la red
+            fig = plt.figure(figsize=(16.54, 11.69))
+            r0 = lista[0][1]
+            fig.text(0.05, 0.93, r0.proyecto.nombre, fontsize=20, fontweight="bold")
+            fig.text(0.05, 0.89, f"Red de {len(lista)} tramos · memoria de plantillado y cálculo mecánico", fontsize=13)
+            red = _hojas_red(lista)["Red"].fillna("")
+            ax = fig.add_axes([0.05, 0.2, 0.9, 0.62]); ax.axis("off")
+            t = ax.table(cellText=red.astype(str).values.tolist(), colLabels=list(red.columns), loc="upper left", cellLoc="center")
+            t.auto_set_font_size(False); t.set_fontsize(9); t.scale(1, 1.6)
+            pdf.savefig(fig); plt.close(fig)
+        for tramo, r in lista:
+            _pdf_tramo(pdf, plt, r, tramo)
+    return ruta
+
+
+def _pdf_tramo(pdf, plt, res: ResultadoPlantillado, tramo: str | None = None) -> None:
+    # --- portada / resumen
+    fig = plt.figure(figsize=(16.54, 11.69))  # A3 horizontal
+    fig.text(0.05, 0.93, res.proyecto.nombre + (f" — {tramo}" if tramo else ""), fontsize=20, fontweight="bold")
+    fig.text(0.05, 0.89, "Memoria de plantillado y cálculo mecánico de conductores",
+             fontsize=13)
+    ax = fig.add_axes([0.05, 0.38, 0.42, 0.48]); ax.axis("off")
+    t = ax.table(cellText=[[k, str(v)] for k, v in res.resumen.items() if k != "Archivo"],
+                 colLabels=["Concepto", "Valor"], loc="upper left", cellLoc="left",
+                 colWidths=[0.62, 0.38])
+    t.auto_set_font_size(False); t.set_fontsize(9); t.scale(1, 1.4)
+    ax2 = fig.add_axes([0.52, 0.38, 0.45, 0.48]); ax2.axis("off")
+    sec = tabla_secciones(res)
+    cols = [c for c in sec.columns if not c.startswith("%")][:9]
+    t2 = ax2.table(cellText=sec[cols].astype(str).values.tolist(), colLabels=cols,
+                   loc="upper left", cellLoc="center")
+    t2.auto_set_font_size(False); t2.set_fontsize(7.5); t2.scale(1, 1.4)
+    adv = res.advertencias[:22]
+    fig.text(0.05, 0.33, "Advertencias", fontsize=12, fontweight="bold")
+    fig.text(0.05, 0.31, "\n".join(f"• {a[:190]}" for a in adv) or "Sin advertencias",
+             fontsize=7.5, va="top")
+    pdf.savefig(fig); plt.close(fig)
+
+    # --- perfiles
+    ex = float(getattr(res.proyecto.salida, "exageracion_vertical_perfil", 0) or 0)
+    caja = [0.06, 0.08, 0.92, 0.85]                     # área del perfil en la hoja A3
+    ancho_in, alto_in = 16.54 * caja[2], 11.69 * caja[3]
+    if ex > 0:
+        tramos, N = paginas_escala(res, ancho_in, alto_in, ex)
+    else:
+        tramos, N = paginas(res), None
+    for ini, fin in tramos:
+        fig = plt.figure(figsize=(16.54, 11.69))
+        if N:
+            ax = fig.add_axes(caja)
+            dibujar_perfil(ax, res, ini, fin, (N, ex, ancho_in, alto_in))
+        else:
+            ax = fig.add_subplot(111)
+            dibujar_perfil(ax, res, ini, fin)
+            fig.tight_layout()
         pdf.savefig(fig); plt.close(fig)
 
-        # --- perfiles
-        ex = float(getattr(res.proyecto.salida, "exageracion_vertical_perfil", 0) or 0)
-        caja = [0.06, 0.08, 0.92, 0.85]                     # área del perfil en la hoja A3
-        ancho_in, alto_in = 16.54 * caja[2], 11.69 * caja[3]
-        if ex > 0:
-            tramos, N = paginas_escala(res, ancho_in, alto_in, ex)
-        else:
-            tramos, N = paginas(res), None
-        for ini, fin in tramos:
-            fig = plt.figure(figsize=(16.54, 11.69))
-            if N:
-                ax = fig.add_axes(caja)
-                dibujar_perfil(ax, res, ini, fin, (N, ex, ancho_in, alto_in))
-            else:
-                ax = fig.add_subplot(111)
-                dibujar_perfil(ax, res, ini, fin)
-                fig.tight_layout()
-            pdf.savefig(fig); plt.close(fig)
-
-        # --- tabla de vanos
-        cols = ["Vano", "Apoyo inicial", "Apoyo final", "Sección", "Vano a (m)", "Desnivel (m)",
-                "Flecha máx. (m)", "Longitud conductor (m)", "T apoyo ini (kgf)",
-                "T apoyo fin (kgf)", "Separación mín. fases (m)"]
-        cols += [c for c in ("Dist. mín. terreno (m)", "Cumple distancia") if c in res.vanos]
-        for i in range(0, len(res.vanos), 30):
-            fig = plt.figure(figsize=(16.54, 11.69))
-            ax = fig.add_axes([0.03, 0.03, 0.94, 0.9]); ax.axis("off")
-            ax.set_title("Resultados por vano", fontsize=13, loc="left")
-            tb = ax.table(cellText=res.vanos[cols].iloc[i:i + 30].astype(str).values.tolist(),
-                          colLabels=cols, loc="upper center", cellLoc="center")
-            tb.auto_set_font_size(False); tb.set_fontsize(7.5); tb.scale(1, 1.5)
-            pdf.savefig(fig); plt.close(fig)
-    return ruta
+    # --- tabla de vanos
+    cols = ["Vano", "Apoyo inicial", "Apoyo final", "Sección", "Vano a (m)", "Desnivel (m)",
+            "Flecha máx. (m)", "Longitud conductor (m)", "T apoyo ini (kgf)",
+            "T apoyo fin (kgf)", "Separación mín. fases (m)"]
+    cols += [c for c in ("Dist. mín. terreno (m)", "Cumple distancia") if c in res.vanos]
+    for i in range(0, len(res.vanos), 30):
+        fig = plt.figure(figsize=(16.54, 11.69))
+        ax = fig.add_axes([0.03, 0.03, 0.94, 0.9]); ax.axis("off")
+        ax.set_title("Resultados por vano", fontsize=13, loc="left")
+        tb = ax.table(cellText=res.vanos[cols].iloc[i:i + 30].astype(str).values.tolist(),
+                      colLabels=cols, loc="upper center", cellLoc="center")
+        tb.auto_set_font_size(False); tb.set_fontsize(7.5); tb.scale(1, 1.5)
+        pdf.savefig(fig); plt.close(fig)
 
 
 # ===========================================================================
@@ -348,7 +417,8 @@ def exportar_pdf(res: ResultadoPlantillado, ruta: str | Path) -> Path:
 # ===========================================================================
 _CAPAS = {"TERRENO": 30, "DIST_SEGURIDAD": 1, "CONDUCTOR": 5, "CONDUCTOR_FRIO": 4,
           "POSTES": 7, "APOYOS": 1, "TEXTOS_APOYOS": 2, "ABSCISAS": 3, "FLECHAS": 6,
-          "EJES": 7, "CUADRICULA": 8, "ROTULO": 7, "CIRCUITOS": 30, "TEXTOS_CIRCUITOS": 30}
+          "EJES": 7, "CUADRICULA": 8, "ROTULO": 7, "CIRCUITOS": 30, "TEXTOS_CIRCUITOS": 30,
+          "TORRES": 8, "CABLE_GUARDA": 3}
 
 
 class _DXFR12:
@@ -417,7 +487,8 @@ class _DXFEzdxf:
         self.doc.saveas(ruta)
 
 
-def exportar_dxf(res: ResultadoPlantillado, ruta: str | Path, forzar_r12: bool = False) -> Path:
+def exportar_dxf(res: ResultadoPlantillado | None, ruta: str | Path, forzar_r12: bool = False, tramos=None) -> Path:
+    """`tramos` = [(nombre, resultado), …]: los perfiles de la red uno debajo del otro."""
     ruta = Path(ruta)
     try:
         if forzar_r12:
@@ -425,7 +496,16 @@ def exportar_dxf(res: ResultadoPlantillado, ruta: str | Path, forzar_r12: bool =
         d = _DXFEzdxf()
     except ImportError:
         d = _DXFR12()
+    tope = None
+    for nombre, r in (tramos or [(None, res)]):
+        tope = _dxf_tramo(d, r, tope, nombre)
+    d.guardar(ruta)
+    return ruta
 
+
+def _dxf_tramo(d, res: ResultadoPlantillado, tope: float | None, tramo: str | None) -> float:
+    """Dibuja el perfil de un tramo; si `tope` viene, lo ubica debajo de esa cota del dibujo.
+    Devuelve la cota inferior que ocupó."""
     s = res.proyecto.salida
     # Escala del dibujo: X 1:1 (1 unidad = 1 m) y Y ev:1 (alturas ×ev; por defecto 5, igual que el
     # perfil en pantalla/PDF). Las cotas rotuladas en el eje son las reales.
@@ -435,7 +515,8 @@ def exportar_dxf(res: ResultadoPlantillado, ruta: str | Path, forzar_r12: bool =
     x0 = ap["X (m)"].iloc[0]
     xf = ap["X (m)"].iloc[-1]
     yref = float(ap["Cota amarre (m)"].min())
-    Y = lambda y: yref + (y - yref) * ev       # exageración vertical (1 = escala natural)
+    off = [0.0]                                 # desplazamiento vertical (varios tramos en el mismo DXF)
+    Y = lambda y: yref + (y - yref) * ev + off[0]   # exageración vertical (1 = escala natural)
     P = lambda x, y: (float(x), float(Y(y)))
 
     # eje vertical con cotas reales, cuadrícula y rótulo de escala
@@ -445,10 +526,13 @@ def exportar_dxf(res: ResultadoPlantillado, ruta: str | Path, forzar_r12: bool =
         ys_dib.append(float(c.y(c.x_flecha_maxima)))
     for c in getattr(res, "circuitos", None) or []:
         ys_dib += [float(cc.y(cc.x_flecha_maxima)) for cc in c.res.catenarias]
+    ys_dib += [t["base"] + t["H"] + 2 for t in _torres_at(res)]
     if res.datos.terreno is not None:
         ys_dib += [float(v) for v in res.datos.terreno["cota"]]
     y_lo = math.floor((min(ys_dib) - 2) / paso) * paso
     y_hi = math.ceil((max(ys_dib) + res.proyecto.criterios.distancia_minima_terreno_m + 2) / paso) * paso
+    if tope is not None:
+        off[0] = tope - (yref + (y_hi - yref) * ev) - 10 * h
     xe = x0 - 3 * h                                  # eje a la izquierda del primer apoyo
     d.linea(P(xe, y_lo), P(xe, y_hi), "EJES")
     d.linea(P(xe, y_lo), P(xf, y_lo), "EJES")
@@ -460,7 +544,7 @@ def exportar_dxf(res: ResultadoPlantillado, ruta: str | Path, forzar_r12: bool =
         d.texto(etq, (xe - h * (0.9 + 0.75 * len(etq)), Y(yv) - h * 0.4), h * 0.8, "EJES", centrado=False)
         yv += paso
     d.texto("Cota (m)", (xe, Y(y_hi) + 1.5 * h), h, "EJES")
-    d.texto(f"PERFIL {res.proyecto.nombre} - ESCALA X 1:1 / Y {ev:g}:1 (alturas x{ev:g}) - cotas cada {paso:g} m",
+    d.texto(f"PERFIL {res.proyecto.nombre}{f' - {tramo}' if tramo else ''} - ESCALA X 1:1 / Y {ev:g}:1 (alturas x{ev:g}) - cotas cada {paso:g} m",
             (x0, Y(y_hi) + 4 * h), h * 1.2, "ROTULO", centrado=False)
 
     # terreno y línea de seguridad
@@ -485,6 +569,17 @@ def exportar_dxf(res: ResultadoPlantillado, ruta: str | Path, forzar_r12: bool =
         d.texto(f"a={c.vano:.2f} f={c.flecha:.2f}", P((c.x1 + c.x2) / 2, c.y(xm) - 2.5 * h / ev),
                 h * 0.7, "FLECHAS")
 
+    # alta tensión: torres y cable de guarda
+    if getattr(res, "at", None):
+        for t in _torres_at(res):
+            d.polilinea([P(t["x"] - 2, t["base"]), P(t["x"], t["base"] + t["H"]), P(t["x"] + 2, t["base"])], "TORRES")
+            for hf in t["fases"]:
+                d.linea(P(t["x"] - 4, t["base"] + hf), P(t["x"] + 4, t["base"] + hf), "TORRES")
+            d.texto(t["codigo"], P(t["x"], t["base"] + t["H"] + 1.5 * h / ev), h * 0.8, "TORRES")
+        for cg in res.at["res_guarda"].catenarias:
+            x, y = cg.muestrear(s.puntos_por_vano)
+            d.polilinea([P(a, b) for a, b in zip(x, y)], "CABLE_GUARDA")
+
     # circuitos adicionales (capa CIRCUITOS)
     for c in getattr(res, "circuitos", None) or []:
         for cc in c.res.catenarias:
@@ -507,8 +602,7 @@ def exportar_dxf(res: ResultadoPlantillado, ruta: str | Path, forzar_r12: bool =
         ab = xs - x0
         d.linea(P(xs, y_lo), (float(xs), Y(y_lo) - 0.6 * h), "EJES")
         d.texto(abscisa_k(ab), (xs, Y(y_lo) - 2.2 * h), h * 0.8, "ABSCISAS")
-    d.guardar(ruta)
-    return ruta
+    return Y(y_lo) - 4 * h
 
 
 def exportar_todo(res: ResultadoPlantillado, carpeta: str | Path, prefijo: str = "PLANTILLADO"):
