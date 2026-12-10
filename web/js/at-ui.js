@@ -71,7 +71,7 @@ export function tarjetasParametrosAT(S, { h, nf }) {
     const t0 = inf.torres.find((t) => t.familia === f);
     return `<tr><td><b>${h(f)}</b><div class="small muted">${h(t0?.descripcion || '')}</div></td>${['ang_max', 'eolo_max', 'grav_max', 'grav_min'].map(celda).join('')}</tr>`;
   }).join('');
-  const filasCat = inf.torres.map((t) => `<tr><td><b>${h(t.codigo)}</b></td><td>${h(t.descripcion)}</td><td>${FUNC[t.funcion]}</td><td class="num">${t.circuitos}</td><td class="num">${nf(t.ang_max)}°</td><td class="num">${nf(t.H)}</td><td class="num">${nf(t.fase_baja)}</td><td class="num">${nf(t.fase_alta)}</td><td class="num">${nf(t.guarda)}</td><td>${t.patas ? '0 a 9 m' : '—'}</td><td class="small">${h(t.estado)}</td></tr>`).join('');
+  const filasCat = inf.torres.map((t) => `<tr><td><img class="at-mini" src="${imgTorre(S, t.codigo)}" alt="" loading="lazy"></td><td><b>${h(t.codigo)}</b></td><td>${h(t.descripcion)}</td><td>${FUNC[t.funcion]}</td><td class="num">${t.circuitos}</td><td class="num">${nf(t.ang_max)}°</td><td class="num">${nf(t.H)}</td><td class="num">${nf(t.fase_baja)}</td><td class="num">${nf(t.fase_alta)}</td><td class="num">${nf(t.guarda)}</td><td>${t.patas ? '0 a 9 m' : '—'}</td><td class="small">${h(t.estado)}</td></tr>`).join('');
   const opcGuarda = Object.keys(S.infoAT?.guardas || {}).map((k) => `<option>${h(k)}</option>`).join('');
   return `
     <div class="card at-card"><div class="section-head"><h2>Alta tensión · torres ${h(nivel)} kV</h2><span class="muted small">${h(inf.nombre || '')}</span></div>
@@ -109,7 +109,7 @@ export function tarjetasParametrosAT(S, { h, nf }) {
       <div class="actions" style="margin-top:8px"><button class="btn btn-small" id="at-lim-reset">Volver a los supuestos</button></div></div>
     <div class="card"><div class="section-head"><h2>Catálogo de torres ${h(nivel)} kV</h2><span class="muted small">De los DXF de familias · alturas sobre el terreno sin pata</span></div>
       <p class="small muted" style="margin-top:0">${h(inf.notas || '')}</p>
-      <div class="table-wrap" style="max-height:420px"><table><thead><tr><th>Torre</th><th>Descripción</th><th>Función</th><th>Circ.</th><th>Ángulo</th><th>H (m)</th><th>Fase baja (m)</th><th>Fase alta (m)</th><th>Guarda (m)</th><th>Patas</th><th>Estado</th></tr></thead><tbody>${filasCat}</tbody></table></div></div>`;
+      <div class="table-wrap" style="max-height:420px"><table><thead><tr><th></th><th>Torre</th><th>Descripción</th><th>Función</th><th>Circ.</th><th>Ángulo</th><th>H (m)</th><th>Fase baja (m)</th><th>Fase alta (m)</th><th>Guarda (m)</th><th>Patas</th><th>Estado</th></tr></thead><tbody>${filasCat}</tbody></table></div></div>`;
 }
 
 export function enlazarParametrosAT(vc, C) {
@@ -160,4 +160,100 @@ export function tabsAT(r) {
 }
 export function tablaAT(r, k) {
   return { at_torres: r.at?.torres, at_cargas: r.at?.cargas, at_guarda: r.at?.guarda }[k] || null;
+}
+
+// ------------------------------------------------------------------ buscador visual de torres (como el de EH en MT)
+export const imgTorre = (S, cod) => `torres_at/${nivelAT(S)}/${String(cod).replace(/[^A-Za-z0-9]+/g, '_')}.svg`;
+const GRUPOS = { S: 'Suspensión', R: 'Retención', T: 'Terminal' };
+
+/** Torre automática en el navegador (misma regla que el motor: la familia más liviana que admite el ángulo). */
+export function torreAutoJS(S, ang, extremo, retencion) {
+  const at = S.proyecto.at || {}, inf = infoNivel(S);
+  const fams = (S.infoAT?.series || {})[at.serie] || ['A', 'B', 'C', 'D'];
+  const lim = (f) => ({ ...(inf.limites?.[f] || {}), ...(at.limites?.[f] || {}) });
+  let fam = extremo ? fams.at(-1) : (fams.find((f) => (lim(f).ang_max ?? 0) >= (ang || 0) - 1e-9) || fams.at(-1));
+  if (!extremo && retencion && fam === fams[0]) fam = fams[1];
+  const ts = inf.torres.filter((t) => t.familia === fam);
+  if (ts.length === 1 && !ts[0].variante) return ts[0].codigo;
+  const v = +at.variante_defecto || 3;
+  return ts.slice().sort((a, b) => Math.abs(a.variante - v) - Math.abs(b.variante - v) || b.variante - a.variante)[0]?.codigo || null;
+}
+
+export function abrirSelectorAT(C, i, { deflexion, onElegir }) {
+  const { S, $, $$, h, nf, modal } = C;
+  const ap = S.apoyos[i], n = S.apoyos.length, inf = infoNivel(S);
+  const extremo = i === 0 || i === n - 1;
+  const ang = deflexion ? deflexion(S.apoyos, i) : null;
+  const sugCod = torreAutoJS(S, ang ?? 0, extremo, ap.tipo === 'R');
+  const sugT = torreAT(S, sugCod);
+  const sugTxt = extremo ? `${i === 0 ? 'Inicio' : 'Fin'} de la línea → terminal: ${sugCod}`
+    : ang == null ? 'Sin coordenadas para calcular el ángulo' : `Ángulo ${nf(ang, 1)}° → ${sugT ? `${GRUPOS[sugT.funcion].toLowerCase()} ${sugCod}` : sugCod} (la familia más liviana que lo admite)`;
+  const st = { q: '', funcion: '', circ: '', sel: ap.torre || '', pata: +ap.pata || 0 };
+  const chips = (k, ops, todas) => `<div class="eh-chips" data-f="${k}"><button class="chip ${!st[k] ? 'on' : ''}" data-v="">${todas}</button>${ops.map(([v, t]) => `<button class="chip ${st[k] === v ? 'on' : ''}" data-v="${v}">${h(t)}</button>`).join('')}</div>`;
+  const m = modal(`Torre ${nivelAT(S)} kV · ${ap.nombre}`, `
+    <div class="eh-sel at-sel">
+      <div class="eh-sug">💡 ${h(sugTxt)}${ap.torre ? ` · Actual: <b>${h(ap.torre)}</b>${+ap.pata ? ` + pata ${nf(ap.pata, 1)} m` : ''}` : ' · Actual: <b>Auto</b>'}</div>
+      <div id="at-prev" class="at-prev" hidden></div>
+      <input class="input" id="at-q" placeholder="Buscar: código o palabras (ej. «A3», «retención», «doble», «poste»)" autocomplete="off">
+      <div id="at-filtros"></div>
+      <div class="small muted" id="at-cuenta"></div>
+      <div class="eh-lista at-lista" id="at-lista"></div>
+      <div class="at-pie"><label class="small">Pata de extensión <select class="select" id="at-pata" style="width:auto"></select></label>
+        <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="at-todas"> Aplicar también a las demás estructuras en «Auto»</label></div>
+    </div>`, `<button class="btn" data-auto>Usar «Auto» (por ángulo)</button><button class="btn" data-x>Cerrar</button>`);
+  $('.modal', m.root).style.width = 'min(1040px, 100%)';
+  $('[data-x]', m.root).onclick = m.cerrar;
+  $('[data-auto]', m.root).onclick = () => { const todas = !!$('#at-todas', m.root)?.checked; m.cerrar(); onElegir('', 0, todas); };
+  const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const pataSel = () => { const t = torreAT(S, st.sel || sugCod); $('#at-pata', m.root).innerHTML = opcionesPata(S, t?.codigo, st.pata); $('#at-pata', m.root).disabled = !!t && !t.patas; };
+  $('#at-pata', m.root).onchange = (ev) => { st.pata = +ev.target.value; };
+  const usar = (cod) => { const t = torreAT(S, cod), todas = !!$('#at-todas', m.root)?.checked; m.cerrar(); onElegir(cod, t?.patas ? st.pata : 0, todas); };
+  function vista(t) {
+    const box = $('#at-prev', m.root);
+    box.hidden = false;
+    const fases = [...new Set(t.fases.map((f) => f[1]))].sort((a, b) => a - b);
+    box.innerHTML = `<div class="at-prev-img"><img src="${imgTorre(S, t.codigo)}" alt="${h(t.codigo)}"></div>
+      <div class="at-prev-info"><div class="at-prev-head"><b>${h(t.codigo)}</b><span>${h(t.descripcion)}</span><button class="btn btn-small" id="at-prev-x">Cerrar</button></div>
+        <table class="at-ficha"><tbody>
+          <tr><th>Función</th><td>${GRUPOS[t.funcion]} · ángulo hasta ${nf(t.ang_max)}°</td></tr>
+          <tr><th>Circuitos</th><td>${t.circuitos} (${t.n_fases} fases, ${t.n_guardas} cable(s) de guarda)</td></tr>
+          <tr><th>Altura total</th><td>${nf(t.H, 2)} m${t.patas ? ' + pata (0 a 9 m)' : ' (sin patas)'}</td></tr>
+          <tr><th>Fases (m sobre el terreno)</th><td>${fases.map((v) => nf(v, 2)).join(' · ')}</td></tr>
+          <tr><th>Fase más baja</th><td><b>${nf(t.fase_baja, 2)} m</b> · gobierna la distancia al terreno</td></tr>
+          <tr><th>Cable de guarda</th><td>${nf(t.guarda, 2)} m</td></tr>
+          <tr><th>Estado en el catálogo</th><td>${h(t.estado)}</td></tr></tbody></table>
+        <div class="actions"><button class="btn btn-primary" id="at-prev-usar">Usar ${h(t.codigo)}</button></div></div>`;
+    $('#at-prev-x', m.root).onclick = () => { box.hidden = true; };
+    $('#at-prev-usar', m.root).onclick = () => usar(t.codigo);
+    box.scrollIntoView({ block: 'nearest' });
+  }
+  function pintar() {
+    $('#at-filtros', m.root).innerHTML = chips('funcion', [['S', 'Suspensión'], ['R', 'Retención'], ['T', 'Terminal']], 'Todas las funciones') + chips('circ', [['1', 'Un circuito'], ['2', 'Dos circuitos'], ['4', 'Cuatro']], 'Todos los circuitos');
+    $$('.eh-chips', m.root).forEach((g) => $$('button', g).forEach((b) => b.onclick = () => { st[g.dataset.f] = b.dataset.v; pintar(); }));
+    const q = norm(st.q);
+    let lista = inf.torres.filter((t) => (!st.funcion || t.funcion === st.funcion) && (!st.circ || String(t.circuitos) === st.circ)
+      && (!q || q.split(/\s+/).every((p) => norm(`${t.codigo} ${t.descripcion} ${GRUPOS[t.funcion]} ${t.circuitos > 1 ? 'doble' : 'sencillo'} ${t.patas ? '' : 'poste'}`).includes(p))));
+    const sugFam = sugT?.familia;
+    if (sugFam && !st.funcion && !q) lista = [...lista.filter((t) => t.familia === sugFam), ...lista.filter((t) => t.familia !== sugFam)];
+    $('#at-cuenta', m.root).textContent = `${lista.length} torre(s)${sugFam && !st.funcion && !q ? ` · primero la familia ${sugFam}` : ''}`;
+    $('#at-lista', m.root).innerHTML = lista.map((t) => `
+      <div class="eh-card at-card-t ${st.sel === t.codigo ? 'sel' : ''} ${t.codigo === sugCod ? 'sug' : ''}" data-c="${h(t.codigo)}" tabindex="0">
+        <img loading="lazy" src="${imgTorre(S, t.codigo)}" alt="">
+        <div class="eh-info"><b>${h(t.codigo)}${t.codigo === sugCod ? ' <span class="badge badge-gold">sugerida</span>' : ''}</b><div class="small">${h(t.descripcion)}</div>
+          <div class="eh-tags"><span class="badge ${t.funcion === 'S' ? 'badge-green' : 'badge-orange'}">${GRUPOS[t.funcion]} ≤ ${nf(t.ang_max)}°</span><span class="badge">H ${nf(t.H, 1)} m</span><span class="badge">fase baja ${nf(t.fase_baja, 1)} m</span>${t.circuitos > 1 ? `<span class="badge badge-gold">${t.circuitos} circuitos</span>` : ''}${t.patas ? '' : '<span class="badge">sin patas</span>'}</div>
+          <div class="eh-acc"><button class="btn btn-small btn-primary" data-usar>Usar</button><button class="btn btn-small" data-ver>Ver grande</button></div></div></div>`).join('') || '<p class="muted">Sin resultados.</p>';
+    $$('.at-card-t', m.root).forEach((c) => {
+      const t = torreAT(S, c.dataset.c);
+      $('[data-usar]', c).onclick = (ev) => { ev.stopPropagation(); usar(t.codigo); };
+      $('[data-ver]', c).onclick = (ev) => { ev.stopPropagation(); vista(t); };
+      c.onclick = () => { st.sel = t.codigo; $$('.at-card-t', m.root).forEach((x) => x.classList.toggle('sel', x === c)); pataSel(); vista(t); };
+      c.ondblclick = () => usar(t.codigo);
+      c.onkeydown = (ev) => { if (ev.key === 'Enter') usar(t.codigo); };
+    });
+  }
+  const qi = $('#at-q', m.root);
+  qi.oninput = () => { st.q = qi.value; pintar(); };
+  pataSel(); pintar();
+  const actual = torreAT(S, ap.torre); if (actual) vista(actual);
+  setTimeout(() => qi.focus(), 30);
 }

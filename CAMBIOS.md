@@ -1,5 +1,13 @@
 # Cambios
 
+## Versión 3.4.1 (2026-12-10)
+
+- **Imágenes de las torres de alta tensión** al elegirlas, como las láminas de media tensión: en la tabla de
+  estructuras, el botón de la torre abre un buscador con el dibujo de cada torre (generado de los DXF de familias,
+  `web/torres_at/`), filtros por función y circuitos, la torre sugerida por el ángulo, ficha con alturas de fases y
+  guarda, selección de pata y «aplicar a las demás en Auto». El formulario de registro y el catálogo de Parámetros
+  también muestran el dibujo. Los dibujos se regeneran con `estructuras_at/construir_svg.py`.
+
 ## Versión 3.4.0 (2026-12-10)
 
 - **Alta tensión 115 kV y 230 kV**, independiente de media tensión. Al crear un proyecto se elige *Media tensión*

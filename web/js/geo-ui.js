@@ -2,9 +2,9 @@
 // pestaña «Estructuras y mapa»: tabla CRUD sincronizada con el mapa (Leaflet, Google o planta propia), deshacer/rehacer.
 import { obtenerCotas, FUENTES, muestrasRecorrido, vincenty } from './elevacion.js?v=4';
 import { PlantaSVG, PlantaGoogle, PlantaLeaflet, cargarGoogle, cargarLeaflet } from './mapa.js?v=16';
-import { esAT, nivelAT, opcionesTorre, opcionesPata, torreAT, faseBajaAT, aplicarAT, catalogoAT } from './at-ui.js?v=1';
+import { esAT, nivelAT, opcionesTorre, opcionesPata, torreAT, faseBajaAT, aplicarAT, catalogoAT, abrirSelectorAT, imgTorre, torreAutoJS } from './at-ui.js?v=2';
 import { leerCapa, leerVisibilidad, guardarVisibilidad, borrarVisibilidad } from './capas-kml.js?v=1';
-import { cargarCatalogo, abrirSelector } from './estructuras-eh.js?v=6';
+import { cargarCatalogo, abrirSelector, deflexion } from './estructuras-eh.js?v=6';
 import { rpcLigero } from './geo-ligero.js?v=2';
 import { analizar as analizarCurvas, evaluar as evaluarTopo, sistemasCurvas } from './curvas.js?v=3';
 
@@ -411,6 +411,7 @@ export function instalarGeo(C) {
               <label class="field-group"><span class="field-label">Tipo</span><select class="select" name="tipo"><option value="S">Suspensión</option><option value="R" ${S.apoyos.length ? '' : 'selected'}>Retención</option></select></label>
               <button class="btn btn-primary dm-agregar" type="submit">＋ Agregar</button>
             </form>
+            ${esAT(S) ? '<div class="at-form-prev" id="f-torre-prev"></div>' : ''}
             <p class="small muted" style="margin:6px 0 0">Enter = agregar y seguir con la siguiente. Coordenadas en decimal o grados-minutos-segundos. ${esAT(S) ? 'Torre en «Auto»: la familia sale del ángulo de deflexión al calcular; la altura que cuenta es la fase más baja de la torre más su pata.' : 'La altura de amarre sale de la altura del poste; los templetes se agregan en la tabla (⚓) solo donde se necesiten.'}</p>
           </div>
           <div id="dm-avisos"></div>
@@ -460,6 +461,20 @@ export function instalarGeo(C) {
         if (e && todas) S.apoyos.forEach((a, k) => { if (k !== i && !a.estructura) { poner(a); n++; } });
         toast(e ? `${e.codigo} asignada a ${n} estructura(s)${e.tipo ? ` · tipo ${e.tipo === 'R' ? 'retención' : 'suspensión'}` : ''}.` : 'Estructura quitada.', 'success');
       }, 'estructura EH'),
+    });
+  }
+  // Torre de alta tensión para la estructura i (buscador con imágenes de los planos de familias)
+  function elegirTorre(i) {
+    abrirSelectorAT(C, i, {
+      deflexion,
+      onElegir: (cod, pata, todas) => cambiar(() => {
+        const tt = torreAT(S, cod);
+        const poner = (a) => { a.torre = cod || ''; a.pata = cod ? pata : 0; if (tt) a.tipo = tt.funcion === 'S' ? 'S' : 'R'; };
+        poner(S.apoyos[i]);
+        let k = 1;
+        if (todas) S.apoyos.forEach((a, j) => { if (j !== i && !a.torre) { poner(a); k++; } });
+        toast(cod ? `${cod}${pata ? ` + pata ${String(pata).replace('.', ',')} m` : ''} asignada a ${k} estructura(s).` : `${k} estructura(s) en «Auto» (torre por ángulo).`, 'success');
+      }, 'torre AT'),
     });
   }
   function modalTempletes(i) {
@@ -548,7 +563,7 @@ export function instalarGeo(C) {
         <td><input data-k="lat" value="${h(a.lat != null ? (+a.lat).toFixed(6) : '')}" title="${h(a.lat ?? '')}" ${bl}></td>
         <td><input data-k="lon" value="${h(a.lon != null ? (+a.lon).toFixed(6) : '')}" title="${h(a.lon ?? '')}" ${bl}></td>
         <td><input data-k="z" inputmode="decimal" placeholder="sin dato" value="${h(a.z ?? '')}" title="${h(a.z_fuente || '')}"></td>
-        ${AT ? (() => { const fb = faseBajaAT(S, a, i), t = torreAT(S, a.torre); return `<td><select data-k="torre" class="sel-torre" title="${h(t ? `${t.descripcion} · H ${t.H} m` : 'Automática: por el ángulo de deflexión')}">${opcionesTorre(S, a.torre || '', h)}</select>${!a.torre && fb ? `<div class="small muted">auto: ${h(fb.cod)}</div>` : ''}</td>
+        ${AT ? (() => { const fb = faseBajaAT(S, a, i), t = torreAT(S, a.torre); const cod = a.torre || fb?.cod || torreAutoJS(S, deflexion(S.apoyos, i) ?? 0, i === 0 || i === n - 1, a.tipo === 'R'); return `<td><button class="eh-btn at-btn ${a.torre ? 'con' : ''}" data-a="torre" title="${h(t ? `${t.codigo} · ${t.descripcion} · H ${t.H} m · clic para cambiar` : `Automática por el ángulo${cod ? ` (${cod})` : ''} · clic para elegir con imágenes`)}">${cod ? `<img src="${imgTorre(S, cod)}" alt="" loading="lazy">` : ''}${a.torre ? h(a.torre) : `Auto${cod ? ` · ${h(cod)}` : ''}`}</button></td>
         <td><select data-k="pata" ${t && !t.patas ? 'disabled' : ''}>${opcionesPata(S, a.torre || fb?.cod, a.pata || 0)}</select></td>
         <td class="num muted small" title="Fase más baja de la torre + pata (gobierna la distancia al terreno)">${fb ? (fb.auto ? `<i>${nf(fb.valor, 2)}</i>` : nf(fb.valor, 2)) : '—'}</td>
         <td><select data-k="tipo" title="En «Auto», Ret. en tangente da una torre de retención (anticascada)"><option value="S" ${a.tipo !== 'R' ? 'selected' : ''}>Susp.</option><option value="R" ${a.tipo === 'R' ? 'selected' : ''}>Ret.</option></select></td>`; })() : `
@@ -570,6 +585,7 @@ export function instalarGeo(C) {
       if (b.dataset.a === 'del') return eliminar(i);
       if (b.dataset.a === 'tpl') return modalTempletes(i);
       if (b.dataset.a === 'eh') return elegirEstructura(i);
+      if (b.dataset.a === 'torre') return elegirTorre(i);
       if (b.dataset.a === 'rest') return restaurarPosicion(i);
       if (b.dataset.a === 'bloq') return cambiar(() => { S.apoyos[i].bloqueado = !S.apoyos[i].bloqueado; }, 'bloqueo');
       const j = b.dataset.a === 'sube' ? i - 1 : i + 1;
@@ -598,7 +614,14 @@ export function instalarGeo(C) {
       f.u.placeholder = geo ? "2.927222 o 2°55'38\"N" : 'p. ej. 4746440.15'; f.v.placeholder = geo ? "-75.281944 o 75°16'55\"W" : 'p. ej. 1881726.85';
     };
     sel.onchange = () => { S.meta.sisEntrada = sel.value; C.guardar(); ejes(); };
-    if (f.torre) f.torre.onchange = () => { f.pata.innerHTML = opcionesPata(S, f.torre.value, f.pata.value); };
+    const prevTorre = () => {
+      const el = $('#f-torre-prev', vc); if (!el) return;
+      const t = torreAT(S, f.torre.value);
+      el.innerHTML = t ? `<img src="${imgTorre(S, t.codigo)}" alt="${h(t.codigo)}" title="Ver grande"><span><b>${h(t.codigo)}</b> · ${h(t.descripcion)} · H ${nf(t.H, 1)} m · fase baja ${nf(t.fase_baja, 1)} m · ángulo hasta ${nf(t.ang_max)}°</span>`
+        : '<span>Torre automática: la familia sale del ángulo de deflexión al calcular. En la tabla, el botón de cada estructura abre el buscador con las imágenes de las torres.</span>';
+      const im = $('img', el); if (im) im.onclick = () => { const m = modal(t.codigo, `<div style="text-align:center;background:#fff"><img src="${imgTorre(S, t.codigo)}" style="max-width:100%;max-height:70vh"></div>`, '<button class="btn" data-x>Cerrar</button>'); $('[data-x]', m.root).onclick = m.cerrar; };
+    };
+    if (f.torre) { f.torre.onchange = () => { f.pata.innerHTML = opcionesPata(S, f.torre.value, f.pata.value); prevTorre(); }; prevTorre(); }
     ejes();
     f.onsubmit = async (e) => {
       e.preventDefault();

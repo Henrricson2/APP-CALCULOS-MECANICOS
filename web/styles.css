@@ -413,3 +413,23 @@ h1 .badge.tipo-linea { font-size: 13px; }
 .sel-torre { min-width: 132px; }
 .grid-edit select[data-k=pata] { min-width: 76px; }
 .at-card .form-grid .field-help { min-height: 0; }
+/* ---- buscador de torres de alta tensión */
+.at-lista .eh-card img { width: 92px; height: 132px; object-fit: contain; background: #fff; border: 1px solid #eef2f5; }
+.at-card-t.sug { border-color: #e7b54a; }
+.at-prev { display: grid; grid-template-columns: minmax(200px, 300px) 1fr; gap: 14px; border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin: 8px 0; background: #f8fafc; }
+.at-prev[hidden] { display: none; }
+.at-prev-img { background: #fff; border-radius: 8px; border: 1px solid #e6ecf1; display: grid; place-items: center; height: 340px; }
+.at-prev-img img { max-width: 100%; max-height: 330px; }
+.at-prev-head { display: flex; gap: 10px; align-items: baseline; margin-bottom: 6px; }
+.at-prev-head b { font-size: 18px; }
+.at-prev-head span { flex: 1; color: var(--muted); font-size: 13px; }
+.at-ficha { width: 100%; font-size: 13px; border-collapse: collapse; }
+.at-ficha th { text-align: left; color: var(--muted); font-weight: 600; padding: 4px 10px 4px 0; white-space: nowrap; vertical-align: top; }
+.at-ficha td { padding: 4px 0; }
+.at-pie { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+.at-btn { display: inline-flex; align-items: center; gap: 6px; min-width: 112px; }
+.at-btn img { width: 22px; height: 30px; object-fit: contain; background: #fff; border-radius: 3px; }
+.at-form-prev { display: flex; gap: 10px; align-items: center; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.at-form-prev img { width: 54px; height: 76px; object-fit: contain; background: #fff; border: 1px solid #e6ecf1; border-radius: 6px; cursor: zoom-in; }
+.at-mini { width: 26px; height: 36px; object-fit: contain; vertical-align: middle; background: #fff; }
+@media (max-width: 760px) { .at-prev { grid-template-columns: 1fr; } .at-prev-img { height: 260px; } }
