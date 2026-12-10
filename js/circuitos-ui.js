@@ -1,6 +1,6 @@
 // Varios circuitos (y varios niveles de tensión) en los mismos postes: dibujo del poste con sus
 // crucetas y asistente para agregar o editar un circuito paso a paso, con vista previa.
-import { COLORES_CIRCUITOS } from './perfil.js?v=17';
+import { COLORES_CIRCUITOS } from './perfil.js?v=18';
 
 const COL_PPAL = '#1f6fb2';
 export const TENSIONES = [13.2, 13.8, 34.5, 44];
@@ -42,13 +42,20 @@ export function dibujoPoste(S, { extra = null, editando = null, ancho = 330 } = 
   const libre = L - emp;
   const sep = +(cr.separacion_min_circuitos_m ?? 1.2);
   const nv = niveles(S, extra, editando);
-  const H = 300, top = 18, suelo = H - 28, escala = (suelo - top) / libre;
+  const H = 300, top = S.proyecto.guarda?.activo ? 34 : 18, suelo = H - 28, escala = (suelo - top) / libre;
   const y = (bajoCima) => top + bajoCima * escala;
   const cx = 95, out = [];
   out.push(`<svg class="poste-svg" viewBox="0 0 ${ancho} ${H}" width="100%" role="img" aria-label="Circuitos en el poste de ${L} m">`);
   out.push(`<rect x="0" y="${suelo}" width="${ancho}" height="${H - suelo}" fill="#efe4d3"/><line x1="0" x2="${ancho}" y1="${suelo}" y2="${suelo}" stroke="#a07c4a" stroke-width="1.5"/>`);
   out.push(`<path d="M${cx - 4},${top} L${cx + 4},${top} L${cx + 6},${suelo} L${cx - 6},${suelo} Z" fill="#9aa5b1" stroke="#5b6b7a"/>`);
   out.push(`<text x="${cx}" y="${H - 10}" text-anchor="middle" class="ps-t">Poste ${fmt(L, 1)} m · libre ${fmt(libre, 1)} m</text>`);
+  // cable de guarda (si está activo): bayoneta sobre la cima
+  const g = S.proyecto.guarda;
+  if (g?.activo) {
+    const sc = +(g.sobre_cima_m ?? 1.15), yg = top - Math.min(sc, 1.6) * escala * 0.9;
+    out.push(`<line x1="${cx}" x2="${cx}" y1="${top}" y2="${yg}" stroke="#2e7d32" stroke-width="2"/><circle cx="${cx}" cy="${yg}" r="4" fill="#2e7d32"/>`);
+    out.push(`<text x="${cx + 10}" y="${yg + 4}" class="ps-t" fill="#2e7d32">Cable de guarda · ${esc(g.conductor?.nombre || '')}</text>`);
+  }
   let prev = null;
   nv.forEach((n) => {
     const yy = y(n.bajo), brazo = n.fases >= 3 ? 46 : n.fases === 2 ? 34 : 22;
@@ -94,7 +101,8 @@ export function tarjetaCircuitosPoste(S, h) {
   const chips = niveles(S).map((n) => `<div class="circ-chip" style="border-left-color:${n.color}"><b>${h(n.nombre)}</b><span>${fmt(n.kv)} kV · ${n.fases}φ · ${h(n.cond)}</span><span class="muted">${h(n.tramo)}</span>
     <span class="circ-acc"><button class="btn btn-small" data-circ-edit="${n.i}" title="Editar">✎</button>${n.i >= 0 ? `<button class="btn btn-small" data-circ-del="${n.i}" title="Quitar">✕</button>` : ''}</span></div>`).join('');
   return `<div class="card circ-card"><div class="section-head"><h3>Circuitos en los postes <span class="badge">${1 + cs.filter((c) => c.activo !== false).length}</span></h3>
-      <button class="btn btn-small btn-primary" data-circ-add title="Otro circuito en los mismos postes: puede ser de otra tensión (p. ej. 34,5 kV arriba y 13,2 kV abajo)">＋ Agregar circuito</button></div>
+      <span class="actions"><label class="small switch-linea" title="Cable de guarda: su altura sale de la estructura EH de cada poste"><input type="checkbox" data-guarda-mt ${S.proyecto.guarda?.activo ? 'checked' : ''}> Cable de guarda</label>
+      <button class="btn btn-small btn-primary" data-circ-add title="Otro circuito en los mismos postes: puede ser de otra tensión (p. ej. 34,5 kV arriba y 13,2 kV abajo)">＋ Agregar circuito</button></span></div>
     <div class="circ-cuerpo"><div class="circ-dibujo">${d.svg}</div><div class="circ-lista">${chips}
       ${d.avisos.length ? `<div class="small">${d.avisos.join('<br>')}</div>` : ''}
       <p class="small muted" style="margin:4px 0 0">Cada circuito lleva su tensión, conductor y fases, y puede ir en toda la línea o en un tramo. Al calcular se plantilla cada uno, se verifica su distancia al terreno y la separación entre circuitos, y sus cargas se suman en postes y templetes.</p></div></div></div>`;
@@ -210,6 +218,11 @@ export function abrirAsistenteCircuito(C, i = null) {
 export function enlazarCircuitosPoste(vc, C) {
   const { $$, $ } = C;
   $$('[data-circ-add]', vc).forEach((b) => b.onclick = () => abrirAsistenteCircuito(C, null));
+  $$('[data-guarda-mt]', vc).forEach((ch) => ch.onchange = async () => {
+    C.S.proyecto.guarda = { ...(C.S.defaults?.guarda || {}), ...(C.S.proyecto.guarda || {}), activo: ch.checked };
+    await C.completarGeometriaEH?.(); C.marcarCambio(); C.alTerminar?.();
+    C.toast(ch.checked ? 'Cable de guarda activado: elija estructuras EH «con cable de guarda» (el buscador ya las filtra). Su altura sale de la lámina.' : 'Cable de guarda desactivado.', 'success');
+  });
   $$('[data-circ-edit]', vc).forEach((b) => b.onclick = () => abrirAsistenteCircuito(C, +b.dataset.circEdit));
   $$('[data-circ-del]', vc).forEach((b) => b.onclick = () => {
     const k = +b.dataset.circDel, c = C.S.proyecto.circuitos[k]; if (!c) return;

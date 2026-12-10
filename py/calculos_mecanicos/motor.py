@@ -135,7 +135,8 @@ def _terreno_por_estructuras(terreno, apoyos):
     return sorted(pts, key=lambda t: _f(t["x"]))
 
 
-_CAMPOS_ESTRUCTURA = ("poste_altura", "poste_rotura", "poste_peso", "templetes", "estructura", "bajo_cima_m", "cargas_externas")
+_CAMPOS_ESTRUCTURA = ("poste_altura", "poste_rotura", "poste_peso", "templetes", "estructura", "bajo_cima_m", "cargas_externas",
+                      "guarda_cima_m", "fase_alta_cima_m")
 
 
 def _datos_payload(payload: dict, proyecto: Proyecto):
@@ -397,6 +398,11 @@ def _salida(proyecto, datos, res) -> dict:
         from .alta_tension import geometria_perfil
         extra["at"] = {"torres": _registros(res.at["tabla_torres"]), "cargas": _registros(res.at["cargas"]),
                        "guarda": _registros(res.at["guarda"]), "hip_cargas": res.at["hip_cargas"]}
+    perfil_guarda = None
+    if getattr(res, "guarda", None):
+        extra["guarda"] = _registros(res.guarda["tabla"])
+        perfil_guarda = [{"x": [round(float(v), 3) for v in xs], "y": [round(float(v), 3) for v in ys]}
+                         for xs, ys in (c.muestrear(n) for c in res.guarda["res"].catenarias)]
     if res.tabla_circuitos is not None:
         extra["circuitos"] = _registros(res.tabla_circuitos)
     if res.separaciones is not None:
@@ -418,6 +424,7 @@ def _salida(proyecto, datos, res) -> dict:
                    "vanos_por_pagina": proyecto.salida.vanos_por_pagina,
                    "circuito_principal": proyecto.criterios.nombre_circuito_principal or "Circuito 1",
                    "circuitos": circuitos,
+                   **({"guarda": perfil_guarda, "guarda_alturas": [round(v, 3) for v in res.guarda["alturas"]]} if perfil_guarda else {}),
                    **({"at": geometria_perfil(res, n)} if getattr(res, "at", None) else {})},
     }
 

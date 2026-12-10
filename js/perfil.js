@@ -133,7 +133,8 @@ export function dibujarPerfil(contenedor, perfil, inicio, fin, opciones = {}) {
   vc.forEach(({ v }) => v.x.forEach((x, j) => { if (dentro(x)) ys.push(v.y[j]); }));
   apVis.forEach((a) => { ys.push(a.ya); if (ter) ys.push(a.yt); });
   // alta tensión: torres completas y cable de guarda
-  const atT = perfil.at?.torres, atG = perfil.at?.guarda;
+  const atT = perfil.at?.torres, atG = perfil.at?.guarda || perfil.guarda;
+  if (perfil.guarda) vanos.forEach((v, k) => { const g = perfil.guarda[inicio + k]; if (g) ys.push(Math.max(...g.y) + 0.5); });
   if (atT) apVis.forEach((a) => { const t = atT[perfil.apoyos.indexOf(a)]; if (t) ys.push(t.base + t.H + 1); });
   if (!ter) ap.forEach((a) => ys.push(a.yt ?? a.ya));
   ty.forEach((y) => { ys.push(y); ys.push(y + perfil.dmin); });

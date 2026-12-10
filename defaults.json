@@ -1,5 +1,5 @@
 {
- "version": "3.6.0",
+ "version": "3.7.0",
  "proyecto_defecto": {
   "nombre": "Proyecto de línea de media tensión",
   "conductor": {
@@ -101,6 +101,22 @@
    "factor_rotura_susp": 0.5,
    "factor_rotura_ret": 1.0,
    "limites": {}
+  },
+  "guarda": {
+   "activo": false,
+   "conductor": {
+    "nombre": "EHS 5/16\"",
+    "seccion_mm2": 37.6,
+    "carga_rotura_kgf": 5080.0,
+    "peso_kgf_m": 0.305,
+    "modulo_elasticidad": 18600.0,
+    "coef_dilatacion": 1.15e-05,
+    "diametro_mm": 7.94
+   },
+   "factor_flecha": 0.9,
+   "sobre_cima_m": 1.15,
+   "n_guardas": 1,
+   "peso_herrajes_kgf": 10.0
   }
  },
  "conductores": {

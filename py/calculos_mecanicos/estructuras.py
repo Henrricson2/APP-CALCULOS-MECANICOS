@@ -142,6 +142,10 @@ def _contexto(res, estructuras):
     for c in getattr(res, "circuitos", None) or []:
         aportes.append(aporte(c.nombre, c.res, c.circuito.conductor, int(c.circuito.n_fases), c.i0,
                               c.alturas, float(c.circuito.peso_herrajes_kgf or 0)))
+    gd = getattr(res, "guarda", None)
+    if gd:   # cable de guarda (media tensión): se suma como un aporte más, a su altura
+        alt_g = [hg - float(ap["altura"][i]) + alt_ppal[i] for i, hg in enumerate(gd["alturas"])]
+        aportes.append(aporte("Cable de guarda", gd["res"], gd["res"].proyecto.conductor, int(gd["n"]), 0, alt_g, gd["herrajes"]))
     return {"hk": hk, "q": q, "aportes": aportes, "n_ap": n_ap}
 
 

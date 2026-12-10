@@ -10,6 +10,14 @@ export async function cargarCatalogo() {
   }
   return CAT;
 }
+/** Datos de la lámina que usa el cálculo del cable de guarda (alturas respecto a la cima del poste). */
+export function geometriaGuardaEH(e) {
+  const g = e?.geometria || {};
+  const gs = (g.guarda || []).map((p) => +p[1]);
+  const fs = (g.fases || []).map((p) => +p[1]);
+  return { guarda_eh: !!(e?.guarda || gs.length), guarda_cima_m: gs.length ? +(-Math.min(...gs)).toFixed(3) : null,
+    fase_alta_cima_m: fs.length ? +Math.min(...fs).toFixed(3) : null, n_guardas_eh: gs.length || 0 };
+}
 export const buscarPorId = (id) => (CAT?.estructuras || []).find((e) => e.id === id) || null;
 
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -48,7 +56,7 @@ export function abrirSelector(C, i, { onElegir }) {
   const sug = sugerencia(S.apoyos, i);
   const kv = +S.proyecto?.criterios?.tension_kv;
   const nivelProy = kv > 20 ? '34.5 kV' : kv > 1 ? '13.2 kV' : 'BT';
-  const st = { q: '', nivel: nivelProy, funcion: '', poste: '', todas: false };
+  const st = { q: '', nivel: nivelProy, funcion: '', poste: '', guarda: S.proyecto?.guarda?.activo ? 'Con cable de guarda' : '', todas: false };
   const FUN = ['Alineamiento', 'Suspensión', 'Retención', 'Terminal', 'Ángulo', 'Derivación', 'Subestación tipo poste', 'Equipo de maniobra'];
   const chips = (k, opciones, todasTxt) => `<div class="eh-chips" data-f="${k}"><button class="chip ${!st[k] ? 'on' : ''}" data-v="">${todasTxt}</button>${opciones.map((o) => `<button class="chip ${st[k] === o ? 'on' : ''}" data-v="${h(o)}">${h(o)}</button>`).join('')}</div>`;
   const m = modal(`Estructura · ${ap.nombre}`, `
@@ -64,9 +72,10 @@ export function abrirSelector(C, i, { onElegir }) {
   $('.modal', m.root).style.width = 'min(980px, 100%)';
   $('[data-x]', m.root).onclick = m.cerrar;
   const qb = $('[data-quitar]', m.root); if (qb) qb.onclick = () => { m.cerrar(); onElegir(null, false); };
-  const filtrar = () => cat.filter((e) => (!st.nivel || e.nivel === st.nivel) && (!st.funcion || e.funcion === st.funcion) && (!st.poste || e.poste === st.poste) && coincide(e, st.q));
+  const conG = (e) => !!(e.guarda || e.geometria?.guarda?.length);
+  const filtrar = () => cat.filter((e) => (!st.nivel || e.nivel === st.nivel) && (!st.funcion || e.funcion === st.funcion) && (!st.poste || e.poste === st.poste) && (!st.guarda || (st.guarda === 'Con cable de guarda') === conG(e)) && coincide(e, st.q));
   function pintar() {
-    $('#eh-filtros', m.root).innerHTML = chips('nivel', ['BT', '13.2 kV', '34.5 kV'], 'Todas las tensiones') + chips('funcion', FUN, 'Todas las funciones') + chips('poste', ['Sencillo', 'H'], 'Poste sencillo y H');
+    $('#eh-filtros', m.root).innerHTML = chips('nivel', ['BT', '13.2 kV', '34.5 kV'], 'Todas las tensiones') + chips('funcion', FUN, 'Todas las funciones') + chips('poste', ['Sencillo', 'H'], 'Poste sencillo y H') + chips('guarda', ['Con cable de guarda', 'Sin cable de guarda'], 'Con y sin guarda');
     $$('.eh-chips', m.root).forEach((g) => $$('button', g).forEach((b) => b.onclick = () => { st[g.dataset.f] = b.dataset.v; pintar(); }));
     let lista = filtrar();
     if (sug.funcion && !st.funcion) lista = [...lista.filter((e) => e.funcion === sug.funcion), ...lista.filter((e) => e.funcion !== sug.funcion)];
