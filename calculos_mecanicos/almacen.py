@@ -41,6 +41,14 @@ CREATE TABLE IF NOT EXISTS bitacora (
     accion TEXT NOT NULL,
     detalle TEXT
 );
+CREATE TABLE IF NOT EXISTS capas (
+    id TEXT PRIMARY KEY,
+    proyecto_id TEXT NOT NULL,
+    nombre TEXT NOT NULL,
+    creado TEXT NOT NULL,
+    datos TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_capas ON capas(proyecto_id);
 CREATE INDEX IF NOT EXISTS ix_versiones ON versiones(proyecto_id);
 CREATE INDEX IF NOT EXISTS ix_bitacora ON bitacora(proyecto_id);
 """
@@ -65,6 +73,33 @@ class Almacen:
         con.row_factory = sqlite3.Row
         con.execute("PRAGMA journal_mode=WAL")
         return con
+
+    # ------------------------------------------- capas KMZ/KML de infraestructura existente
+    # Solo se dibujan en el mapa (no son estructuras del diseño ni entran al cálculo). Se guardan
+    # aparte del proyecto para que los guardados frecuentes y las versiones no las copien.
+    def capas(self, pid: str) -> list[dict]:
+        with self._con() as c:
+            filas = c.execute("SELECT datos FROM capas WHERE proyecto_id=? ORDER BY creado", (pid,)).fetchall()
+        return [json.loads(f["datos"]) for f in filas]
+
+    def guardar_capa(self, pid: str, capa: dict) -> dict:
+        cid = str(capa.get("id") or uuid.uuid4().hex[:12])
+        capa = {**capa, "id": cid}
+        with _LOCK, self._con() as c:
+            c.execute("INSERT INTO capas(id, proyecto_id, nombre, creado, datos) VALUES (?,?,?,?,?) "
+                      "ON CONFLICT(id) DO UPDATE SET nombre=excluded.nombre, datos=excluded.datos",
+                      (cid, pid, str(capa.get("nombre") or "Capa"), _ahora(), json.dumps(capa, ensure_ascii=False)))
+            c.execute("INSERT INTO bitacora(proyecto_id, fecha, accion, detalle) VALUES (?,?,?,?)",
+                      (pid, _ahora(), "capa", f"Capa KMZ/KML «{capa.get('nombre')}»"))
+        return {"id": cid}
+
+    def borrar_capa(self, pid: str, cid: str) -> bool:
+        with _LOCK, self._con() as c:
+            n = c.execute("DELETE FROM capas WHERE id=? AND proyecto_id=?", (cid, pid)).rowcount
+            if n:
+                c.execute("INSERT INTO bitacora(proyecto_id, fecha, accion, detalle) VALUES (?,?,?,?)",
+                          (pid, _ahora(), "capa", f"Capa KMZ/KML eliminada ({cid})"))
+        return bool(n)
 
     # ----------------------------------------------------------- proyectos
     def listar(self) -> list[dict]:

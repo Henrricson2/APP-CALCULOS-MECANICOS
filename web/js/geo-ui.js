@@ -1,10 +1,11 @@
 // Etapa 1: proyectos persistentes, asistente de importación con sistemas de coordenadas,
 // pestaña «Estructuras y mapa»: tabla CRUD sincronizada con el mapa (Leaflet, Google o planta propia), deshacer/rehacer.
-import { obtenerCotas, FUENTES, muestrasRecorrido, vincenty } from './elevacion.js?v=3';
-import { PlantaSVG, PlantaGoogle, PlantaLeaflet, cargarGoogle, cargarLeaflet } from './mapa.js?v=15';
+import { obtenerCotas, FUENTES, muestrasRecorrido, vincenty } from './elevacion.js?v=4';
+import { PlantaSVG, PlantaGoogle, PlantaLeaflet, cargarGoogle, cargarLeaflet } from './mapa.js?v=16';
+import { leerCapa, leerVisibilidad, guardarVisibilidad, borrarVisibilidad } from './capas-kml.js?v=1';
 import { cargarCatalogo, abrirSelector } from './estructuras-eh.js?v=6';
 import { rpcLigero } from './geo-ligero.js?v=2';
-import { analizar as analizarCurvas, evaluar as evaluarTopo, sistemasCurvas } from './curvas.js?v=2';
+import { analizar as analizarCurvas, evaluar as evaluarTopo, sistemasCurvas } from './curvas.js?v=3';
 
 export function instalarGeo(C) {
   const { S, $, $$, h, nf, num, toast, modal, cargando } = C;
@@ -14,6 +15,9 @@ export function instalarGeo(C) {
   S.mapaModo = 'mover';
   S.capas = { etiquetas: true, coords: false };
   let planta = null, sistemas = null, tGuardar = null;
+  // capas KMZ/KML de infraestructura existente del proyecto (solo referencia en el mapa)
+  const infra = { pid: undefined, capas: [], nombres: false, abierto: true };
+  try { const v = JSON.parse(localStorage.getItem('cm-infra-ui') || '{}'); infra.nombres = !!v.nombres; infra.abierto = v.abierto !== false; } catch { /* */ }
 
   // ------------------------------------------------------------- utilidades
   const hayGeo = () => S.apoyos.some((a) => a.lat != null && a.lat !== '');
@@ -374,7 +378,7 @@ export function instalarGeo(C) {
   function vistaEstructuras() {
     const herr = [['mover', '✥ Mover', 'Arrastrar y seleccionar estructuras'], ['insertar', '⊕ Insertar', 'Clic sobre un vano para insertar una estructura'], ['agregar', '＋ Nueva', 'Clic en el mapa para agregar una estructura al final'], ['medir', '📏 Medir', 'Medir distancia geodésica']];
     return `<div class="page-head" style="margin-bottom:12px"><div><h1>Estructuras y mapa</h1><p>Registre cada estructura con sus coordenadas: se agrega a la tabla y se dibuja en el mapa al instante. Edite en la tabla o arrastre en el mapa; todo queda sincronizado.</p></div>
-      <div class="actions"><button class="btn btn-primary" id="dm-perfil" title="Cotas Z y perfil del terreno desde Google o un modelo de elevación gratuito">⛰ Perfil del terreno</button><button class="btn btn-primary" id="dm-topo" title="Subir la topografía (shapefile): malla de puntos DEM o curvas de nivel. Reemplaza las cotas de Google/SRTM">🗺 Subir topografía</button><button class="btn" data-act="importar">⇪ Importar archivo</button><button class="btn" id="dm-pegar">⎘ Pegar varias</button><button class="btn" id="m-kmz">⇩ KMZ</button><button class="btn" data-act="kml3d" title="Diseño 3D para Google Earth (requiere cálculo)">⇩ Google Earth 3D</button><button class="btn" data-act="cad-dxf" title="Planta y 3D para AutoCAD (requiere cálculo)">⇩ DXF planta+3D</button><button class="btn" id="m-html" title="Mapa satelital en un solo archivo HTML (Folium/Leaflet, gratis)">⇩ Mapa HTML</button></div></div>
+      <div class="actions"><button class="btn btn-primary" id="dm-perfil" title="Cotas Z y perfil del terreno desde Google o un modelo de elevación gratuito">⛰ Perfil del terreno</button><button class="btn btn-primary" id="dm-topo" title="Subir la topografía (shapefile): malla de puntos DEM o curvas de nivel. Reemplaza las cotas de Google/SRTM">🗺 Subir topografía</button><button class="btn" data-act="importar" title="Estructuras del DISEÑO desde Excel, CSV, KML/KMZ o topografía">⇪ Importar archivo</button><button class="btn" id="dm-infra-subir" title="KMZ/KML de redes, postes o predios EXISTENTES: solo se ven en el mapa (se encienden y apagan como en Google Earth); no son estructuras del diseño ni sacan perfil">🗂 Subir KMZ/KML existente</button><button class="btn" id="dm-pegar">⎘ Pegar varias</button><button class="btn" id="m-kmz">⇩ KMZ</button><button class="btn" data-act="kml3d" title="Diseño 3D para Google Earth (requiere cálculo)">⇩ Google Earth 3D</button><button class="btn" data-act="cad-dxf" title="Planta y 3D para AutoCAD (requiere cálculo)">⇩ DXF planta+3D</button><button class="btn" id="m-html" title="Mapa satelital en un solo archivo HTML (Folium/Leaflet, gratis)">⇩ Mapa HTML</button></div></div>
       <div class="dm-layout">
         <div class="dm-izq">
           <div class="card dm-form-card">
@@ -408,9 +412,12 @@ export function instalarGeo(C) {
             <div class="tool-grupo">${herr.map(([k, t, ay]) => `<button class="tool ${S.mapaModo === k ? 'active' : ''}" data-modo="${k}" title="${ay}">${t}</button>`).join('')}</div>
             <div class="tool-grupo"><button class="tool" id="m-undo" title="Deshacer (Ctrl+Z)">↶</button><button class="tool" id="m-redo" title="Rehacer (Ctrl+Y)">↷</button><button class="tool" id="m-fit" title="Ajustar vista">⤢</button>
               <label class="tool chk" title="Etiquetas"><input type="checkbox" id="m-etq" ${S.capas.etiquetas ? 'checked' : ''}> Nombres</label><label class="tool chk" title="Coordenadas"><input type="checkbox" id="m-coord" ${S.capas.coords ? 'checked' : ''}> Coord.</label>
+              <button class="tool ${infra.abierto ? 'active' : ''}" id="m-infra" title="Capas KMZ/KML de infraestructura existente (encender y apagar, como en Google Earth)">🗂 Capas <span class="badge" id="m-infra-n">${infra.capas.length}</span></button>
               <select class="select" id="m-motor" style="width:auto"><option value="leaflet">Satélite gratis</option><option value="google">Google Maps</option><option value="planta">Planta sin fondo</option></select></div>
           </div>
-          <div class="card mapa-card"><div class="mapa-cont dm-mapa" id="mapa-cont"></div></div>
+          <div class="card mapa-card"><div class="mapa-cont dm-mapa" id="mapa-cont"></div>
+            <aside class="infra-panel" id="infra-panel" ${infra.abierto ? '' : 'hidden'}></aside>
+            <input type="file" id="f-infra" accept=".kmz,.kml" multiple hidden></div>
         </div>
       </div>`;
   }
@@ -884,6 +891,7 @@ export function instalarGeo(C) {
         catch (e) { cargando(''); toast(e.message, 'warn'); sel.value = 'planta'; return montar('planta'); }
       } else planta = new PlantaSVG(cont, op);
       planta.setModo(S.mapaModo); planta.setCapas(S.capas); planta.setPostes(S.apoyos, S.sel, true);
+      dibujarInfra(); encuadrarInfraSiNoHayLinea();
     }
     sel.onchange = () => { try { localStorage.setItem('cm-mapa', sel.value); } catch { /* */ } montar(sel.value); };
     $$('[data-modo]', vc).forEach((b) => b.onclick = () => {
@@ -895,6 +903,7 @@ export function instalarGeo(C) {
     $('#m-kmz', vc).onclick = () => C.exportar('kmz');
     $('#m-html', vc).onclick = () => C.exportar('html');
     $('#dm-pegar', vc).onclick = pegarVarias;
+    enlazarInfra(vc);
     $('#dm-borrar-todo', vc).onclick = eliminarTodas;
     $('#f-excel-btn', vc).onclick = () => $('#f-excel', vc).click();
     $('#f-excel', vc).onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) cargarExcelEstructuras(f); };
@@ -908,7 +917,148 @@ export function instalarGeo(C) {
     $('#dm-topo', vc).onclick = () => $('#f-curvas', vc).click();
     $('#f-curvas', vc).onchange = (e) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) modalCurvas(fs); };
     pintarTabla();
-    await Promise.all([prepararFormulario(vc), montar(preferido)]);
+    await Promise.all([prepararFormulario(vc), montar(preferido), cargarInfra()]);
+  }
+
+  // ======================================================= capas KMZ/KML de infraestructura existente
+  // Se suben aparte de las estructuras del diseño: solo se dibujan (no se calculan ni sacan perfil).
+  // Se guardan con el proyecto (servidor o este dispositivo); qué está encendido lo recuerda cada equipo.
+  function guardarUiInfra() { try { localStorage.setItem('cm-infra-ui', JSON.stringify({ nombres: infra.nombres, abierto: infra.abierto })); } catch { /* */ } }
+  async function cargarInfra(forzar = false) {
+    const pid = S.meta.id || null;
+    if (!forzar && infra.pid === pid) { pintarInfra(); dibujarInfra(); return; }
+    infra.pid = pid; infra.capas = [];
+    if (pid && almacen()?.capas) {
+      try { infra.capas = (await almacen().capas(pid)).map((c) => ({ ...c, vis: leerVisibilidad(c) })); }
+      catch (e) { console.warn('Capas KMZ/KML:', e.message); }
+    }
+    pintarInfra(); dibujarInfra(); encuadrarInfraSiNoHayLinea();
+  }
+  function dibujarInfra() { planta?.setInfra?.(infra.capas, { nombres: infra.nombres }); }
+  function encuadrarInfraSiNoHayLinea() { // proyecto sin estructuras: el mapa se abre sobre las capas
+    if (hayGeo() || !infra.capas.length) return;
+    const bs = infra.capas.map((c) => c.bbox).filter(Boolean);
+    planta?.enfocarInfra?.([Math.min(...bs.map((b) => b[0])), Math.min(...bs.map((b) => b[1])), Math.max(...bs.map((b) => b[2])), Math.max(...bs.map((b) => b[3]))]);
+  }
+  function cuentaNodos(capa) {
+    if (capa._cnt) return capa._cnt;
+    const cnt = new Map();
+    const rec = (n) => { const v = n.e != null ? 1 : (n.h || []).reduce((a, x) => a + rec(x), 0); cnt.set(n.i, v); return v; };
+    rec(capa.arbol); capa._cnt = cnt; return cnt;
+  }
+  const ICONO_GEOM = { p: '📍', l: '〰', a: '⬠' };
+  const plural = (n, uno, varios) => `${n.toLocaleString('es-CO')} ${n === 1 ? uno : varios}`;
+  const resumenCuenta = (cu = {}, sep) => [cu.p && plural(cu.p, 'punto', 'puntos'), cu.l && plural(cu.l, 'línea', 'líneas'), cu.a && plural(cu.a, 'polígono', 'polígonos')].filter(Boolean).join(sep);
+  function filaNodo(capa, n, nivel) {
+    const hoja = n.e != null;
+    const abierto = capa.vis.abiertos.has(n.i);
+    const on = !capa.vis.ocultos.has(n.i);
+    const e = hoja ? capa.elementos[n.e] : null;
+    const ico = hoja ? (ICONO_GEOM[e.g[0].k] || '•') : '📁';
+    const cnt = hoja ? '' : `<span class="infra-n">${cuentaNodos(capa).get(n.i)}</span>`;
+    let html = `<div class="infra-fila${on ? '' : ' off'}" style="padding-left:${8 + nivel * 14}px" data-c="${h(capa.id)}" data-n="${n.i}">
+      ${hoja ? '<span class="infra-tg"></span>' : `<button class="infra-tg" data-a="abrir" title="${abierto ? 'Contraer' : 'Expandir'}">${abierto ? '▾' : '▸'}</button>`}
+      <input type="checkbox" data-a="ver" ${on ? 'checked' : ''} title="Encender / apagar">
+      <span class="infra-nom" ${hoja ? 'data-a="ir" title="Ver en el mapa"' : 'data-a="abrir"'}>${ico} ${h(n.n)}</span>${cnt}</div>`;
+    if (!hoja && abierto) {
+      const hs = n.h || [], max = 300;
+      html += hs.slice(0, max).map((x) => filaNodo(capa, x, nivel + 1)).join('');
+      if (hs.length > max) html += `<div class="infra-fila muted small" style="padding-left:${22 + (nivel + 1) * 14}px">… y ${hs.length - max} más (se ven en el mapa)</div>`;
+    }
+    return html;
+  }
+  function pintarInfra() {
+    const el = $('#infra-panel'); if (!el) return;
+    const nb = $('#m-infra-n'); if (nb) nb.textContent = infra.capas.length;
+    const capas = infra.capas.map((c) => {
+      const abierto = c.vis.abiertos.has(0);
+      const cu = c.cuenta || {};
+      const det = resumenCuenta(cu, ' · ');
+      return `<div class="infra-capa${c.vis.on ? '' : ' off'}">
+        <div class="infra-fila infra-raiz" data-c="${h(c.id)}" data-n="0">
+          <button class="infra-tg" data-a="abrir">${abierto ? '▾' : '▸'}</button>
+          <input type="checkbox" data-a="capa" ${c.vis.on ? 'checked' : ''} title="Encender / apagar toda la capa">
+          <span class="infra-nom" data-a="abrir" title="${h(c.archivo || '')}">🗺 ${h(c.nombre)}</span>
+          <button class="infra-acc" data-a="zoom" title="Acercar a la capa">⤢</button><button class="infra-acc" data-a="borrar" title="Quitar la capa del proyecto">✕</button></div>
+        ${abierto ? `<div class="small muted infra-det">${h(det)}</div>${(c.arbol.h || []).map((n) => filaNodo(c, n, 1)).join('')}` : ''}</div>`;
+    }).join('');
+    el.innerHTML = `<div class="infra-cab"><b>🗂 Capas existentes</b><button class="infra-acc" data-a="cerrar" title="Ocultar el panel">✕</button></div>
+      <div class="infra-barra"><button class="btn btn-small btn-primary" data-a="subir">＋ Subir KMZ/KML</button>
+        <label class="small" title="Nombres de los puntos de las capas (desde zoom 15)"><input type="checkbox" data-a="nombres" ${infra.nombres ? 'checked' : ''}> Nombres</label></div>
+      <div class="infra-lista">${capas || `<p class="small muted" style="margin:10px">Suba los KMZ o KML de la red existente (postes, redes, transformadores, predios…). Se dibujan en el mapa para tenerlos de referencia y se encienden o apagan aquí, como en Google Earth. No se convierten en estructuras ni sacan perfil.</p>`}</div>
+      <div class="infra-detalle" id="infra-detalle" hidden></div>
+      <p class="small muted infra-pie">En «＋ Nueva», tocar un punto de una capa pone la estructura en ese mismo sitio.</p>`;
+  }
+  function enlazarInfra(vc) {
+    const panel = $('#infra-panel', vc), input = $('#f-infra', vc);
+    const abrirPanel = (v) => { infra.abierto = v; panel.hidden = !v; $('#m-infra', vc).classList.toggle('active', v); guardarUiInfra(); };
+    $('#m-infra', vc).onclick = () => abrirPanel(!infra.abierto);
+    $('#dm-infra-subir', vc).onclick = () => input.click();
+    input.onchange = (e) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) { abrirPanel(true); subirInfra(fs); } };
+    panel.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-a]'); if (!b) return;
+      const a = b.dataset.a, fila = b.closest('[data-c]');
+      const capa = fila ? infra.capas.find((c) => String(c.id) === fila.dataset.c) : null;
+      const nid = fila ? +fila.dataset.n : null;
+      if (a === 'cerrar') return abrirPanel(false);
+      if (a === 'cerrar-det') { $('#infra-detalle', vc).hidden = true; return; }
+      if (a === 'subir') return input.click();
+      if (!capa) return;
+      if (a === 'abrir') { capa.vis.abiertos.has(nid) ? capa.vis.abiertos.delete(nid) : capa.vis.abiertos.add(nid); guardarVisibilidad(capa); return pintarInfra(); }
+      if (a === 'zoom') return planta?.enfocarInfra?.(capa.bbox);
+      if (a === 'borrar') return borrarInfra(capa);
+      if (a === 'ir') {
+        const e = capa.elementos.find((x) => x.i === nid); if (!e) return;
+        const det = $('#infra-detalle', vc);
+        if (planta?.abrirInfra) { det.innerHTML = `<button class="infra-acc" data-a="cerrar-det" title="Cerrar">✕</button>${planta.abrirInfra(capa, e)}`; det.hidden = false; }
+        else { const ps = e.g.flatMap((g) => (g.k === 'p' ? [g.c] : g.k === 'l' ? g.c : g.c[0])); planta?.enfocarInfra?.([Math.min(...ps.map((p) => p[0])), Math.min(...ps.map((p) => p[1])), Math.max(...ps.map((p) => p[0])), Math.max(...ps.map((p) => p[1]))]); }
+      }
+    });
+    panel.addEventListener('change', (ev) => {
+      const b = ev.target.closest('[data-a]'); if (!b) return;
+      if (b.dataset.a === 'nombres') { infra.nombres = b.checked; guardarUiInfra(); return dibujarInfra(); }
+      const fila = b.closest('[data-c]'); const capa = infra.capas.find((c) => String(c.id) === fila?.dataset.c); if (!capa) return;
+      if (b.dataset.a === 'capa') capa.vis.on = b.checked;
+      if (b.dataset.a === 'ver') { const nid = +fila.dataset.n; b.checked ? capa.vis.ocultos.delete(nid) : capa.vis.ocultos.add(nid); }
+      guardarVisibilidad(capa); pintarInfra(); dibujarInfra();
+    });
+  }
+  async function subirInfra(files) {
+    if (!almacen()?.guardarCapa) return toast('Este modo no permite guardar capas.', 'error');
+    if (!S.meta.id) {
+      await guardarServidor(false);
+      if (!S.meta.id) return toast('Primero guarde el proyecto (Proyectos → Guardar) y vuelva a subir el KMZ/KML.', 'warn');
+      infra.pid = S.meta.id;
+    }
+    let ultima = null;
+    for (const f of files) {
+      if (!/\.(kmz|kml)$/i.test(f.name)) { toast(`«${f.name}»: solo se aceptan archivos .kmz o .kml.`, 'warn'); continue; }
+      try {
+        cargando(`Leyendo ${f.name}…`);
+        const capa = await leerCapa(f);
+        cargando(`Guardando ${f.name} en el proyecto…`);
+        const { avisos, ...guardable } = capa;
+        const r = await almacen().guardarCapa(S.meta.id, { ...guardable, creado: new Date().toISOString() });
+        const nueva = { ...guardable, id: r.id };
+        nueva.vis = leerVisibilidad(nueva); nueva.vis.abiertos.add(0);
+        guardarVisibilidad(nueva);
+        infra.capas.push(nueva); ultima = nueva;
+        const cu = capa.cuenta;
+        toast(`«${capa.nombre}»: ${resumenCuenta(cu, ', ')}. Solo de referencia: no se agregan como estructuras.${avisos.length ? ' ' + avisos.join(' ') : ''}`, avisos.length ? 'warn' : 'success');
+      } catch (e) { toast(`${f.name}: ${e.message}`, 'error'); }
+      finally { cargando(''); }
+    }
+    pintarInfra(); dibujarInfra();
+    if (ultima) planta?.enfocarInfra?.(ultima.bbox);
+  }
+  async function borrarInfra(capa) {
+    const ok = await confirmar(`¿Quitar «${capa.nombre}»?`, `<p>Se quita la capa <b>${h(capa.nombre)}</b> (${capa.n} elementos) de este proyecto. Su archivo original (${h(capa.archivo || '')}) no se toca; puede volver a subirlo cuando quiera.</p>`, 'Quitar capa');
+    if (!ok) return;
+    try { await almacen().borrarCapa(S.meta.id, capa.id); }
+    catch (e) { return toast(e.message, 'error'); }
+    borrarVisibilidad(capa.id);
+    infra.capas = infra.capas.filter((c) => c !== capa);
+    pintarInfra(); dibujarInfra(); toast(`Capa «${capa.nombre}» quitada.`, 'success');
   }
 
   function pintarPlanta() { planta?.setPostes(S.apoyos, S.sel); }

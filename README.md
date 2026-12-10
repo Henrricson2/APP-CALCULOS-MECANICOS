@@ -29,6 +29,8 @@ Un solo motor Python (`calculos_mecanicos/`) para todas las plataformas:
 ## Etapa 1 (coordenadas, mapa y proyectos)
 
 - **Proyectos** guardados en el servidor (SQLite en `datos/app.db`) con versiones y bitácora; autoguardado.
+- **Capas KMZ/KML de infraestructura existente** (solo referencia en el mapa): panel tipo Google Earth para
+  encender y apagar archivos, carpetas y elementos; no se convierten en estructuras ni sacan perfil.
 - **Asistente de importación** de Excel, CSV, KML y KMZ: mapeo de columnas, sistema de coordenadas
   (lat/lon decimal o GMS, MAGNA-SIRGAS Origen Nacional, Gauss-Krüger, UTM, coordenadas locales con
   puntos de control Helmert/afín), candidatos detectados automáticamente que el usuario confirma,

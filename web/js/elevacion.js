@@ -4,7 +4,7 @@
 //   - Gratis sin clave: OpenTopoData SRTM 30 m (con el servidor de la app); en celular/tableta/web,
 //     AWS Terrain Tiles (SRTM, sin límite de consultas); último respaldo Open-Meteo (Copernicus 90 m).
 // Son modelos de SUPERFICIE: pueden medir sobre árboles o construcciones (error típico 2–10 m).
-import { cargarGoogle } from './mapa.js?v=15';
+import { cargarGoogle } from './mapa.js?v=16';
 
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const lotes = (arr, n) => Array.from({ length: Math.ceil(arr.length / n) }, (_, k) => arr.slice(k * n, k * n + n));

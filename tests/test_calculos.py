@@ -656,3 +656,21 @@ def test_catalogo_estructuras_eh():
         g = c["geometria"]
         if g:
             assert g["bajo_cima_m"] == max(z for _, z in g["fases"]) and -1 < g["bajo_cima_m"] < 5
+
+
+# ------------------------------------------------------------- capas KMZ/KML de infraestructura existente
+def test_almacen_capas_por_proyecto(tmp_path):
+    from calculos_mecanicos.almacen import Almacen
+    a = Almacen(tmp_path / "app.db")
+    p1 = a.guardar({"proyecto": {"nombre": "Uno"}})["id"]
+    p2 = a.guardar({"proyecto": {"nombre": "Dos"}})["id"]
+    capa = {"nombre": "Red existente", "n": 2, "elementos": [{"i": 1, "r": [], "n": "P-1", "s": 0, "d": [], "g": [{"k": "p", "c": [2.0, -75.9]}]}]}
+    cid = a.guardar_capa(p1, capa)["id"]
+    assert [c["nombre"] for c in a.capas(p1)] == ["Red existente"] and a.capas(p2) == []
+    # reemplazar con el mismo id no duplica
+    a.guardar_capa(p1, {**capa, "id": cid, "nombre": "Red existente (2)"})
+    assert [c["nombre"] for c in a.capas(p1)] == ["Red existente (2)"]
+    # las capas no viajan dentro del proyecto ni de sus versiones
+    assert "capas" not in a.obtener(p1)["datos"]
+    assert not a.borrar_capa(p2, cid)            # otro proyecto no la puede borrar
+    assert a.borrar_capa(p1, cid) and a.capas(p1) == []

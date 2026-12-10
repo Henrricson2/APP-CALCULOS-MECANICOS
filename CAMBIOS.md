@@ -1,5 +1,22 @@
 # Cambios
 
+## Versión 3.3.0 (2026-12-10)
+
+- **Capas KMZ / KML de infraestructura existente** (Estructuras y mapa → *🗂 Subir KMZ/KML existente*): redes, postes,
+  transformadores, predios… se dibujan en el mapa solo como referencia. No se convierten en estructuras, no entran al
+  cálculo ni sacan perfil.
+- **Panel «Capas existentes»**, como «Lugares» de Google Earth: cada archivo con sus carpetas y elementos, con casillas
+  para encender y apagar la capa completa, una carpeta o un elemento; ⤢ acerca a la capa y ✕ la quita del proyecto.
+  Respeta los colores, grosores, íconos (también los que vienen dentro del KMZ) y las carpetas apagadas del archivo.
+  Tocar un elemento de la lista lo resalta y muestra sus datos (ExtendedData y descripción); en el mapa, clic sobre
+  él muestra lo mismo. Opción *Nombres* para rotular los puntos (desde zoom 15).
+- En modo **＋ Nueva**, tocar un punto de una capa pone la estructura nueva exactamente en ese punto (empalmar con la
+  red existente).
+- Las capas se guardan con el proyecto (servidor: tabla `capas` de `datos/app.db`; celular/web: almacenamiento del
+  navegador) aparte de los datos del diseño, para que los guardados y versiones no se vuelvan pesados. Qué está
+  encendido lo recuerda cada equipo. Probado con un KMZ de 22 000 elementos (se carga en ~2 s).
+- Funciona con el satélite gratis, Google Maps y la planta sin fondo; en PC, celular y tableta.
+
 ## Versión 3.2.1 (2026-12-01)
 
 - Botón **🗺 Subir topografía** arriba en Estructuras y mapa (junto a «Perfil del terreno») y dentro de la ventana

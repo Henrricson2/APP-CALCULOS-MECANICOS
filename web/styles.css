@@ -368,3 +368,39 @@ tr.row-actual td { background: var(--soft-teal); }
 .eh-prev{border:1px solid var(--border);border-radius:10px;margin:8px 0;overflow:hidden;background:#eef3f7}
 .eh-prev-head{display:flex;gap:10px;align-items:center;padding:6px 10px;background:#fff;border-bottom:1px solid var(--border)}
 .eh-prev-head b{flex:1;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---- capas KMZ/KML de infraestructura existente (panel tipo «Lugares» de Google Earth) */
+.dm-der .mapa-card { position: relative; }
+.infra-panel { position: absolute; top: 10px; left: 54px; z-index: 900; width: 270px; max-width: calc(100% - 70px); max-height: calc(100% - 20px);
+  display: flex; flex-direction: column; background: var(--surface, #fff); border: 1px solid var(--border, #d8e0e7); border-radius: 10px;
+  box-shadow: 0 6px 24px rgba(16, 37, 58, .22); font-size: 13px; }
+.infra-panel[hidden] { display: none; }
+.infra-cab { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-bottom: 1px solid var(--border, #e3e9ee); }
+.infra-barra { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--border, #e3e9ee); }
+.infra-barra label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.infra-lista { overflow: auto; flex: 1; padding: 4px 0; min-height: 60px; }
+.infra-pie { margin: 0; padding: 6px 10px; border-top: 1px solid var(--border, #e3e9ee); }
+.infra-capa { border-bottom: 1px solid var(--border, #eef2f5); padding-bottom: 4px; }
+.infra-fila { display: flex; align-items: center; gap: 4px; padding: 3px 8px; min-height: 26px; }
+.infra-fila:hover { background: var(--soft, #f2f6f9); }
+.infra-fila.off .infra-nom, .infra-capa.off .infra-fila:not(.infra-raiz) { opacity: .5; }
+.infra-raiz { font-weight: 600; }
+.infra-tg { width: 16px; flex: none; border: 0; background: none; padding: 0; cursor: pointer; color: var(--muted, #657684); font-size: 11px; }
+.infra-nom { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.infra-n { flex: none; font-size: 11px; color: var(--muted, #657684); }
+.infra-acc { flex: none; border: 0; background: none; cursor: pointer; color: var(--muted, #657684); padding: 2px 4px; border-radius: 4px; }
+.infra-acc:hover { background: var(--soft, #e8eef3); color: var(--text, #17324d); }
+.infra-det { padding: 0 10px 2px 46px; }
+.infra-fila input[type=checkbox] { margin: 0; flex: none; }
+.infra-pop { font-size: 12px; max-height: 260px; overflow: auto; }
+.infra-pop-ruta { color: #657684; font-size: 11px; margin: 2px 0 4px; }
+.infra-pop-coord { font-family: ui-monospace, monospace; font-size: 11px; margin-bottom: 4px; }
+.infra-pop table { border-collapse: collapse; width: 100%; }
+.infra-pop th { text-align: left; font-weight: 600; padding: 2px 6px 2px 0; vertical-align: top; white-space: nowrap; color: #34495e; }
+.infra-pop td { padding: 2px 0; word-break: break-word; }
+.lf-etq-infra span { position: absolute; left: 7px; top: -16px; white-space: nowrap; font: 600 11px/1.2 system-ui, sans-serif; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; pointer-events: none; }
+.etq-infra { font: 600 11px system-ui, sans-serif; fill: #17324d; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+@media (max-width: 700px) { .infra-panel { left: 10px; width: calc(100% - 20px); max-height: 55%; } }
+.infra-detalle { position: relative; border-top: 1px solid var(--border, #e3e9ee); padding: 8px 10px; max-height: 40%; overflow: auto; background: var(--soft, #f7fafc); }
+.infra-detalle[hidden] { display: none; }
+.infra-detalle > .infra-acc { position: absolute; top: 4px; right: 4px; }

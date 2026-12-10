@@ -8,6 +8,9 @@ Python estándar (http.server) + frontend PWA en la carpeta web/.
 
 API (JSON):
     GET  /api/salud                 estado del motor
+    GET  /api/proyectos/{id}/capas  capas KMZ/KML de infraestructura existente del proyecto
+    POST /api/proyectos/{id}/capas  cuerpo = {"capa": {...}} -> guarda (o reemplaza) una capa
+    POST /api/proyectos/{id}/capas/{cid}/borrar
     GET  /api/info                  parámetros por defecto y biblioteca de conductores
     GET  /api/plantilla             Excel de plantilla
     POST /api/importar              cuerpo = bytes del .xlsx  -> tablas editables
@@ -190,6 +193,8 @@ class Manejador(BaseHTTPRequestHandler):
                     return self._json({"ok": True, "version": v}) if v else self._error(404, "Versión no encontrada.")
                 if partes[3] == "bitacora":
                     return self._json({"ok": True, "bitacora": ALMACEN.bitacora(pid)})
+                if partes[3] == "capas" and len(partes) == 4:
+                    return self._json({"ok": True, "capas": ALMACEN.capas(pid)})
             if ruta.startswith("/py/calculos_mecanicos/"):
                 return self._archivo(PAQUETE, ruta.split("/py/calculos_mecanicos/", 1)[1])
             if ruta == "/py/manifest.json":
@@ -233,6 +238,10 @@ class Manejador(BaseHTTPRequestHandler):
                     return self._json({"ok": True, **ALMACEN.crear_version(pid, d.get("comentario", ""))})
                 if len(partes) == 4 and partes[3] == "archivar":
                     return self._json({"ok": ALMACEN.archivar(pid)})
+                if len(partes) == 4 and partes[3] == "capas":
+                    return self._json({"ok": True, **ALMACEN.guardar_capa(pid, d.get("capa") or {})})
+                if len(partes) == 6 and partes[3] == "capas" and partes[5] == "borrar":
+                    return self._json({"ok": ALMACEN.borrar_capa(pid, partes[4])})
             if ruta == "/api/dwg":
                 if not cuerpo:
                     return self._error(400, "No se recibió el plano DXF.")
