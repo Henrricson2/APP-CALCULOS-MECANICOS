@@ -128,7 +128,10 @@ async function srtm(puntos, avance, rpc) {
     out.push(...await consulta('srtm', g, rpc));
     if (k < grupos.length - 1) await espera(1100); // límite del servicio público: 1 consulta/s
   }
-  return out;
+  // SRTM se guarda en metros enteros: si el servicio devuelve la cota de la celda sin interpolar,
+  // quedan mesetas y escalones de 1 m. Se suavizan igual que Copernicus (cambio de ~1 m como máximo).
+  const enteros = out.filter((z) => Number.isInteger(+z)).length;
+  return out.length > 10 && enteros / out.length > 0.95 ? suavizarEscalones(out.map(Number)) : out;
 }
 
 // Copernicus 90 m (Open-Meteo) entrega el valor de la celda: escalones de ~90 m. Se suaviza

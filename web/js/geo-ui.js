@@ -1,8 +1,8 @@
 // Etapa 1: proyectos persistentes, asistente de importación con sistemas de coordenadas,
 // pestaña «Estructuras y mapa»: tabla CRUD sincronizada con el mapa (Leaflet, Google o planta propia), deshacer/rehacer.
-import { obtenerCotas, FUENTES, muestrasRecorrido, vincenty } from './elevacion.js?v=4';
+import { obtenerCotas, FUENTES, muestrasRecorrido, vincenty } from './elevacion.js?v=5';
 import { PlantaSVG, PlantaGoogle, PlantaLeaflet, cargarGoogle, cargarLeaflet } from './mapa.js?v=16';
-import { esAT, nivelAT, opcionesTorre, opcionesPata, torreAT, faseBajaAT, aplicarAT, catalogoAT, abrirSelectorAT, imgTorre, torreAutoJS } from './at-ui.js?v=2';
+import { esAT, nivelAT, opcionesTorre, opcionesPata, torreAT, faseBajaAT, aplicarAT, catalogoAT, abrirSelectorAT, imgTorre, torreAutoJS } from './at-ui.js?v=3';
 import { leerCapa, leerVisibilidad, guardarVisibilidad, borrarVisibilidad } from './capas-kml.js?v=1';
 import { cargarCatalogo, abrirSelector, deflexion } from './estructuras-eh.js?v=6';
 import { rpcLigero } from './geo-ligero.js?v=2';
@@ -467,7 +467,13 @@ export function instalarGeo(C) {
   function elegirTorre(i) {
     abrirSelectorAT(C, i, {
       deflexion,
-      onElegir: (cod, pata, todas) => cambiar(() => {
+      onElegir: (cod, pata, todas, nivel) => cambiar(() => {
+        if (nivel && nivel !== nivelAT(S)) { // torre del otro nivel: el proyecto pasa a ese catálogo
+          aplicarAT(S, C.clon, nivel);
+          const cods = new Set(catalogoAT(S).map((t) => t.codigo));
+          S.apoyos.forEach((a) => { if (a.torre && !cods.has(a.torre)) a.torre = ''; });
+          toast(`Proyecto en ${nivel} kV.`, 'success');
+        }
         const tt = torreAT(S, cod);
         const poner = (a) => { a.torre = cod || ''; a.pata = cod ? pata : 0; if (tt) a.tipo = tt.funcion === 'S' ? 'S' : 'R'; };
         poner(S.apoyos[i]);

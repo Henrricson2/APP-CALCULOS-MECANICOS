@@ -1,5 +1,14 @@
 # Cambios
 
+## Versión 3.4.2 (2026-12-10)
+
+- **Filtro 115 kV / 230 kV** en el buscador de torres de alta tensión: se ven las torres del nivel del proyecto,
+  del otro nivel o de ambos (cada tarjeta lleva su etiqueta de tensión, porque muchos códigos se repiten, p. ej. A3
+  o 2C3). Si se elige una torre del otro nivel, la app pide confirmar y pasa el proyecto a ese nivel (conductor,
+  cadenas, distancias RETIE y catálogo); las torres elegidas a mano que no existan allí pasan a «Auto».
+- **Perfil SRTM sin escalones**: si el servicio de elevación devuelve cotas en metros enteros (sin interpolar),
+  se suavizan las mesetas uniendo sus centros, como ya se hacía con Copernicus 90 m.
+
 ## Versión 3.4.1 (2026-12-10)
 
 - **Imágenes de las torres de alta tensión** al elegirlas, como las láminas de media tensión: en la tabla de
