@@ -459,3 +459,25 @@ tr.row-compartida input:disabled, tr.row-compartida select:disabled { color: var
 .radio-linea { display: flex; gap: 8px; align-items: baseline; margin: 4px 0; }
 .planta-svg .etq-tramo { font-size: 12px; font-weight: 700; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
 .planta-svg .otro { cursor: pointer; }
+
+/* ---- circuitos en los postes (v3.6) */
+.circ-card { margin-bottom: 12px; }
+.circ-cuerpo { display: grid; grid-template-columns: minmax(200px, 300px) 1fr; gap: 14px; align-items: start; }
+.circ-dibujo { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 6px; }
+.circ-lista { display: flex; flex-direction: column; gap: 6px; }
+.circ-chip { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; border: 1px solid var(--border); border-left: 5px solid; border-radius: 8px; padding: 6px 8px; font-size: 13px; }
+.circ-chip > span { grid-column: 1; font-size: 12px; }
+.circ-chip .circ-acc { grid-column: 2; grid-row: 1 / span 3; display: flex; gap: 4px; align-items: center; }
+.poste-svg .ps-t { font-size: 10px; fill: #4b5b6b; }
+.poste-svg .ps-n { font-size: 11px; font-weight: 700; }
+.poste-svg .ps-sep { font-size: 10px; font-weight: 700; }
+.poste-svg .ps-ok line { stroke: #2e7d32; } .poste-svg .ps-ok text { fill: #2e7d32; }
+.poste-svg .ps-mal line { stroke: #c62828; } .poste-svg .ps-mal text { fill: #c62828; }
+.ps-ok { color: #2e7d32; } .ps-mal { color: #c62828; }
+.circ-asis { display: grid; grid-template-columns: 1fr 330px; gap: 16px; }
+.circ-asis-form { display: flex; flex-direction: column; gap: 12px; }
+.circ-asis-prev { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 8px; }
+.paso { display: grid; grid-template-columns: 28px 1fr; gap: 8px; align-items: start; }
+.paso-n { width: 24px; height: 24px; border-radius: 50%; background: var(--navy); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+.paso .eh-chips { margin: 4px 0 0; align-items: center; }
+@media (max-width: 760px) { .circ-cuerpo, .circ-asis { grid-template-columns: 1fr; } }
