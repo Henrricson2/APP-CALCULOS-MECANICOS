@@ -107,6 +107,23 @@ def altura_guarda(t: dict) -> float:
     return max((h for _, h in t["guardas"]), default=t["H"])
 
 
+def niveles_fases(t: dict) -> list[float]:
+    """Alturas distintas de las fases de la torre (m sobre el terreno, sin pata), de abajo hacia arriba."""
+    return sorted({round(h, 2) for _, h in t["fases"]})
+
+
+def alturas_nivel(torres: list[dict], j: int, m: int) -> list[float]:
+    """Altura de amarre del nivel de fases j (0 = el más bajo, m-1 = el más alto) en cada torre.
+    Cada torre aporta SUS alturas (dependen del tipo de estructura y de la pata); si una torre tiene
+    menos niveles que otras, el nivel j se reparte proporcionalmente entre los suyos."""
+    out = []
+    for T in torres:
+        L = niveles_fases(T["t"])
+        k = 0 if m <= 1 else round(j * (len(L) - 1) / (m - 1))
+        out.append(L[k] + T["pata"])
+    return out
+
+
 def separacion_fases(t: dict) -> float:
     """Menor distancia entre dos fases de la torre (m)."""
     f = t["fases"]
@@ -234,9 +251,13 @@ def resolver(payload: dict, proyecto: Proyecto):
     if kv not in hip:
         kv = next((k for k, h in hip.items() if h.viento_kmh), kp)
 
-    # ------------------------------------------------ fase superior y cable de guarda
-    alt_sup = [fase_alta(T["t"]) + T["pata"] for T in torres]
-    res_sup = calcular_plantillado(_datos_con_alturas(datos, alt_sup), p)
+    # ------------------------------------------------ todos los niveles de fases y cable de guarda
+    # cada nivel de fases (inferior, medio(s), superior) se plantilla con las alturas que da cada torre
+    m = max(len(niveles_fases(T["t"])) for T in torres)
+    res_fases = [res]
+    for j in range(1, m):
+        res_fases.append(calcular_plantillado(_datos_con_alturas(datos, alturas_nivel(torres, j, m)), p))
+    res_sup = res_fases[-1]
     alt_g = [altura_guarda(T["t"]) + T["pata"] for T in torres]
     pg = copy.deepcopy(p)
     pg.conductor = copy.deepcopy(at.guarda)
@@ -330,7 +351,10 @@ def resolver(payload: dict, proyecto: Proyecto):
             "Estructura": nombres[i], "Torre": T["codigo"], "Familia": fam, "Asignación": "automática" if T["auto"] else "manual",
             "Función": "Terminal" if i in (0, n - 1) else FUNCION[t["funcion"]], "Circuitos": t["circuitos"],
             "Pata (m)": T["pata"], "Altura total (m)": round(t["H"] + T["pata"], 2),
-            "Fase baja (m)": round(fase_baja(t) + T["pata"], 2), "Guarda (m)": round(altura_guarda(t) + T["pata"], 2),
+            "Fase baja (m)": round(fase_baja(t) + T["pata"], 2),
+            "Alturas de fases (m)": " · ".join(f"{h + T['pata']:.2f}" for h in niveles_fases(t)),
+            "Fase alta (m)": round(fase_alta(t) + T["pata"], 2), "Guarda (m)": round(altura_guarda(t) + T["pata"], 2),
+            "Guarda sobre fase alta (m)": round(altura_guarda(t) - fase_alta(t), 2),
             "Deflexión (°)": round(T["angulo"], 2), "Ángulo máx. (°)": lim["ang_max"],
             "Vano viento (m)": round(eolo, 1), "Vano viento máx. (m)": lim["eolo_max"],
             "Vano peso mín. (m)": round(gmin, 1), "Vano peso máx. (m)": round(gmax, 1),
@@ -379,7 +403,7 @@ def resolver(payload: dict, proyecto: Proyecto):
     }
     adv.insert(0, f"Distancia al terreno: {det_dist} = {crit.distancia_minima_terreno_m:.2f} m.")
     res.at = {"nivel": nivel, "torres": torres, "tabla_torres": df_t, "cargas": df_c, "guarda": tabla_guarda,
-              "res_guarda": res_g, "res_sup": res_sup, "hip_cargas": kv,
+              "res_guarda": res_g, "res_sup": res_sup, "res_fases": res_fases, "hip_cargas": kv,
               "propias": propias}
     res.proyecto = p
     return datos, res
@@ -401,7 +425,11 @@ def geometria_perfil(res, n: int = 48) -> dict:
     for c in at["res_guarda"].catenarias:
         xs, ys = c.muestrear(n)
         guarda.append({"x": [round(float(v), 3) for v in xs], "y": [round(float(v), 3) for v in ys]})
-    return {"nivel": at["nivel"], "torres": torres, "guarda": guarda}
+    # niveles de fases por encima del inferior (el inferior es el conductor principal del perfil)
+    fases = [[{"x": [round(float(v), 3) for v in xs], "y": [round(float(v), 3) for v in ys]}
+              for xs, ys in (c.muestrear(n) for c in r.catenarias)]
+             for r in at.get("res_fases", [res])[1:]]
+    return {"nivel": at["nivel"], "torres": torres, "guarda": guarda, "fases": fases}
 
 
 def optimizar_alturas(payload: dict, max_iter: int = 80) -> dict:

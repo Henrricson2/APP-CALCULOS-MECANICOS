@@ -209,6 +209,11 @@ export function dibujarPerfil(contenedor, perfil, inicio, fin, opciones = {}) {
       p.push(`<circle cx="${cx}" cy="${sy(t.base + t.guarda)}" r="2.6" fill="#2e7d32" stroke="none"/><title>${esc(t.codigo)} · H ${t.H} m${t.pata ? ` (pata ${t.pata} m)` : ''}</title></g>`);
     });
   }
+  // fases medias y superior (cada torre a sus alturas)
+  (perfil.at?.fases || []).forEach((nivel, j) => vanos.forEach((v, k) => {
+    const f = nivel[inicio + k]; if (!f) return;
+    p.push(`<polyline points="${pts(f.x, f.y)}" fill="none" stroke="${C.conductor}" stroke-width="1.1" opacity=".7"><title>Fase ${j === (perfil.at.fases.length - 1) ? 'superior' : 'media'}</title></polyline>`);
+  }));
   if (atG) vanos.forEach((v, k) => {
     const g = atG[inicio + k]; if (!g) return;
     p.push(`<polyline points="${pts(g.x, g.y)}" fill="none" stroke="#2e7d32" stroke-width="1.4" stroke-dasharray="6 4"><title>Cable de guarda</title></polyline>`);
