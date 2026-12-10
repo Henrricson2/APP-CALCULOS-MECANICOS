@@ -882,3 +882,27 @@ def test_red_exporta_aunque_un_tramo_no_se_pueda_calcular():
     x = pd.read_excel(io.BytesIO(motor.exportar(p, "xlsx")[0]), sheet_name="Red")
     assert "NO INCLUIDO" in " ".join(x["Estado"].astype(str)) and "Red 2" in list(x["Tramo"])
     assert len(motor.exportar(p, "dxf")[0]) > 1000 and len(motor.exportar(p, "pdf")[0]) > 1000
+
+
+def test_mt_cable_de_guarda_opcional_segun_estructura():
+    from calculos_mecanicos import motor
+    ap = [{"nombre": "E1", "x": 0, "y": 1000.0, "poste_altura": 12, "poste_rotura": 750, "tipo": "R",
+           "estructura": "EH-R131 N2", "bajo_cima_m": 2.94, "guarda_cima_m": -0.1, "fase_alta_cima_m": 1.74},
+          {"nombre": "E2", "x": 110, "y": 1003.0, "poste_altura": 12, "poste_rotura": 750, "tipo": "S",
+           "estructura": "EH-S125 N2", "bajo_cima_m": 1.95, "guarda_cima_m": 1.16, "fase_alta_cima_m": 0.55},
+          {"nombre": "E3", "x": 240, "y": 998.0, "poste_altura": 12, "poste_rotura": 750, "tipo": "R"}]
+    sin = motor.calcular({"proyecto": {}, "apoyos": ap})
+    assert sin["ok"] and "guarda" not in sin and "guarda" not in sin["perfil"]
+    r = motor.calcular({"proyecto": {"guarda": {"activo": True}}, "apoyos": ap})
+    assert r["ok"], r
+    alt = r["perfil"]["guarda_alturas"]
+    # altura = libre − guarda bajo la cima (E1: 10,2 + 0,1·(−1)) · E2: bayoneta 1,16 m · E3: supuesta 1,15 m
+    assert alt == pytest.approx([10.1, 11.36, 11.35], abs=0.01)
+    g = _filas(r["guarda"])
+    assert all(f["Cumple"] == "Sí" for f in g) and all(f["Flecha guarda FMAX (m)"] < f["Flecha conductor FMAX (m)"] for f in g)
+    assert any("sin cable de guarda en su lámina" in a and "E3" in a for a in r["advertencias"])
+    postes = _filas(r["postes"])
+    assert "Cable de guarda" in postes[0]["Circuitos"]
+    assert postes[0]["Tiro conductores TMAX (kgf)"] > _filas(sin["postes"])[0]["Tiro conductores TMAX (kgf)"]
+    for fmt in ("xlsx", "pdf", "dxf"):
+        assert len(motor.exportar({"proyecto": {"guarda": {"activo": True}}, "apoyos": ap}, fmt)[0]) > 1000

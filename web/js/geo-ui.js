@@ -2,11 +2,11 @@
 // pestaña «Estructuras y mapa»: tabla CRUD sincronizada con el mapa (Leaflet, Google o planta propia), deshacer/rehacer.
 import { obtenerCotas, FUENTES, muestrasRecorrido, vincenty } from './elevacion.js?v=6';
 import { PlantaSVG, PlantaGoogle, PlantaLeaflet, cargarGoogle, cargarLeaflet } from './mapa.js?v=17';
-import { tarjetaCircuitosPoste, enlazarCircuitosPoste } from './circuitos-ui.js?v=1';
+import { tarjetaCircuitosPoste, enlazarCircuitosPoste } from './circuitos-ui.js?v=2';
 import { iniciarTramos, tramoActivo, tramoPorId, hayRed, activar, volcar, sincronizar, colorTramo, derivacionesDe, nuevoIdTramo } from './tramos.js?v=1';
 import { esAT, nivelAT, opcionesTorre, opcionesPata, torreAT, faseBajaAT, aplicarAT, catalogoAT, abrirSelectorAT, imgTorre, torreAutoJS } from './at-ui.js?v=3';
 import { leerCapa, leerVisibilidad, guardarVisibilidad, borrarVisibilidad } from './capas-kml.js?v=1';
-import { cargarCatalogo, abrirSelector, deflexion } from './estructuras-eh.js?v=6';
+import { cargarCatalogo, abrirSelector, deflexion, geometriaGuardaEH } from './estructuras-eh.js?v=7';
 import { rpcLigero } from './geo-ligero.js?v=2';
 import { analizar as analizarCurvas, evaluar as evaluarTopo, sistemasCurvas } from './curvas.js?v=3';
 
@@ -564,7 +564,8 @@ export function instalarGeo(C) {
     abrirSelector(C, i, {
       onElegir: (e, todas) => cambiar(() => {
         const poner = (a) => {
-          if (!e) { a.estructura = null; a.estructura_id = null; a.bajo_cima_m = null; a.cadena_m = null; return; }
+          if (!e) { Object.assign(a, { estructura: null, estructura_id: null, bajo_cima_m: null, cadena_m: null, guarda_eh: null, guarda_cima_m: null, fase_alta_cima_m: null, n_guardas_eh: null }); return; }
+          Object.assign(a, geometriaGuardaEH(e)); // cable de guarda y fase más alta de la lámina
           a.estructura = e.codigo; a.estructura_id = e.id;
           if (e.tipo) a.tipo = e.tipo;
           // altura real del conductor más bajo según la estructura (EH)
@@ -695,7 +696,7 @@ export function instalarGeo(C) {
         <td><input data-k="poste_peso" inputmode="decimal" placeholder="${h(pesoCat(a) ?? '—')}" value="${h(a.poste_peso ?? '')}" title="Vacío = peso de catálogo"></td>
         <td class="num muted small" title="Conductor más bajo = poste − empotramiento − ${a.bajo_cima_m != null ? `${a.bajo_cima_m} m (estructura ${a.estructura})` : `${S.proyecto.criterios.amarre_bajo_cima_m ?? 0.7} m`}">${a.poste_altura ? nf(amarreDePoste(+a.poste_altura, a), 2) : (a.altura != null ? `<i>${nf(a.altura, 2)}</i>` : '—')}</td>
         <td><select data-k="tipo"><option value="S" ${a.tipo !== 'R' ? 'selected' : ''}>Susp.</option><option value="R" ${a.tipo === 'R' ? 'selected' : ''}>Ret.</option></select></td>
-        <td><button class="eh-btn ${a.estructura ? 'con' : ''}" data-a="eh" title="${h(a.estructura ? `${a.estructura} · clic para cambiar` : 'Elegir la estructura normalizada de Electrohuila')}">${a.estructura ? h(String(a.estructura).replace(/^EH[-–\s]*/i, '')) : 'Elegir…'}</button></td>
+        <td><button class="eh-btn ${a.estructura ? 'con' : ''}" data-a="eh" title="${h(a.estructura ? `${a.estructura}${S.proyecto.guarda?.activo && a.guarda_eh === false ? ' · NO trae cable de guarda: se supone bayoneta' : ''} · clic para cambiar` : 'Elegir la estructura normalizada de Electrohuila')}">${a.estructura ? h(String(a.estructura).replace(/^EH[-–\s]*/i, '')) : 'Elegir…'}${S.proyecto.guarda?.activo && a.estructura && a.guarda_eh === false ? ' ⚠' : ''}</button></td>
         <td><button class="tpl ${(a.templetes || []).length ? 'con' : ''}" data-a="tpl" title="Templetes de esta estructura">${(a.templetes || []).reduce((s, t) => s + (+t.cantidad || 0), 0) ? `⚓ ${(a.templetes || []).reduce((s, t) => s + (+t.cantidad || 0), 0)}` : '＋'}</button></td>
         ${circs.length ? celdaCirc(i) : ''}`}<td class="num muted small">${vano}</td>
         <td class="dm-acc">${a.compartida ? `<button class="del" data-tramo="${h(a.compartida.tramo)}" title="Abrir «${h(a.compartida.nombre)}», donde se edita este poste">🔗 ${h(a.compartida.nombre)}</button>` : `<button class="del" data-a="deriv" title="Nueva derivación (ramal) desde esta estructura">↳</button><button class="del" data-a="sube" title="Mover antes" ${i === 0 || S.apoyos[i - 1]?.compartida ? 'disabled' : ''}>↑</button>`}${a.compartida ? '' : `<button class="del" data-a="baja" title="Mover después" ${i === n - 1 ? 'disabled' : ''}>↓</button><button class="del" data-a="bloq" title="${a.bloqueado ? 'Desbloquear' : 'Bloquear coordenadas'}">${a.bloqueado ? '🔒' : '🔓'}</button><button class="del" data-a="del" title="Eliminar" ${bl}>✕</button>${a.pos_original ? '<button class="del" data-a="rest" title="Volver a la posición original (antes de moverla en el mapa)">↺</button>' : ''}`}</td></tr>`;
@@ -1086,7 +1087,7 @@ export function instalarGeo(C) {
     $('#dm-pegar', vc).onclick = pegarVarias;
     enlazarInfra(vc);
     $('#dm-borrar-todo', vc).onclick = eliminarTodas;
-    enlazarCircuitosPoste(vc, { S, $, $$, h, modal, toast, clon: C.clon, num, marcarCambio: C.marcarCambio, alTerminar: () => C.ir('datos', true) });
+    enlazarCircuitosPoste(vc, { S, $, $$, h, modal, toast, clon: C.clon, num, marcarCambio: C.marcarCambio, completarGeometriaEH: C.completarGeometriaEH, alTerminar: () => C.ir('datos', true) });
     $('#tr-nuevo', vc).onclick = nuevoTramo; $('#tr-deriv', vc).onclick = () => nuevaDerivacion();
     if ($('#tr-editar', vc)) { $('#tr-editar', vc).onclick = editarTramo; $('#tr-quitar', vc).onclick = quitarTramo; }
     $('#f-excel-btn', vc).onclick = () => $('#f-excel', vc).click();

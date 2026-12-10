@@ -71,6 +71,8 @@ def _rango_y(res: ResultadoPlantillado, i: int, j: int) -> tuple[float, float]:
         ys += [float(c.y1), float(c.y2), float(c.y(c.x_flecha_maxima))]
     for t in _torres_at(res)[i:j + 1]:
         ys.append(t["base"] + t["H"] + 1)
+    if getattr(res, "guarda", None):
+        ys += [float(c.y1) + 0.5 for c in res.guarda["res"].catenarias[i:j]]
     ap = res.apoyos
     ys += list(ap["Cota Y (m)"].iloc[i:j + 1]) + list(ap["Cota amarre (m)"].iloc[i:j + 1])
     if res.datos.terreno is not None or res.datos.y_es_terreno:
@@ -168,6 +170,12 @@ def dibujar_perfil(ax, res: ResultadoPlantillado, inicio: int, fin: int, escala=
                 ax.plot(x, y, color="#1f6fb2", lw=0.9, alpha=0.75,
                         label="Otras fases (medias y superior)" if j == 0 and k == 0 else None)
 
+    if getattr(res, "guarda", None):   # media tensión: cable de guarda (opcional)
+        for k, cg in enumerate(res.guarda["res"].catenarias[inicio:fin]):
+            x, y = cg.muestrear(npts)
+            ax.plot(x, y, color="#2e7d32", lw=1.1, ls="--", label="Cable de guarda" if k == 0 else None)
+            ax.plot([cg.x1, cg.x2], [cg.y1, cg.y2], "o", color="#2e7d32", ms=2.5)
+
     vistos = set()
     for n, cr, k, c in _vanos_circuitos(res, inicio, fin):
         col = COLORES_CIRCUITOS[n % len(COLORES_CIRCUITOS)]
@@ -259,6 +267,8 @@ def _hojas_excel(res: ResultadoPlantillado) -> dict:
         hojas["Torres"] = res.at["tabla_torres"]
         hojas["Árbol de cargas"] = res.at["cargas"]
         hojas["Cable de guarda"] = res.at["guarda"]
+    if getattr(res, "guarda", None):
+        hojas["Cable de guarda"] = res.guarda["tabla"]
     if getattr(res, "tabla_circuitos", None) is not None:
         hojas["Circuitos"] = res.tabla_circuitos
         if res.separaciones is not None:
@@ -539,6 +549,8 @@ def _dxf_tramo(d, res: ResultadoPlantillado, tope: float | None, tramo: str | No
     for c in getattr(res, "circuitos", None) or []:
         ys_dib += [float(cc.y(cc.x_flecha_maxima)) for cc in c.res.catenarias]
     ys_dib += [t["base"] + t["H"] + 2 for t in _torres_at(res)]
+    if getattr(res, "guarda", None):
+        ys_dib += [float(c.y1) + 1 for c in res.guarda["res"].catenarias]
     if res.datos.terreno is not None:
         ys_dib += [float(v) for v in res.datos.terreno["cota"]]
     y_lo = math.floor((min(ys_dib) - 2) / paso) * paso
@@ -595,6 +607,12 @@ def _dxf_tramo(d, res: ResultadoPlantillado, tope: float | None, tramo: str | No
             for cf_ in rf.catenarias:
                 x, y = cf_.muestrear(s.puntos_por_vano)
                 d.polilinea([P(a, b) for a, b in zip(x, y)], "FASES_SUPERIORES")
+
+    # cable de guarda en media tensión
+    if getattr(res, "guarda", None):
+        for cg in res.guarda["res"].catenarias:
+            x, y = cg.muestrear(s.puntos_por_vano)
+            d.polilinea([P(a, b) for a, b in zip(x, y)], "CABLE_GUARDA")
 
     # circuitos adicionales (capa CIRCUITOS)
     for c in getattr(res, "circuitos", None) or []:

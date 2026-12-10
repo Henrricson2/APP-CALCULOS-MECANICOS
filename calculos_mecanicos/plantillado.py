@@ -57,6 +57,7 @@ class ResultadoPlantillado:
     tabla_circuitos: pd.DataFrame | None = None            # resumen por circuito
     cargas_circuitos: pd.DataFrame | None = None           # aporte de cada circuito a cada poste
     at: dict | None = None                                 # alta tensión: torres, cargas y cable de guarda
+    guarda: dict | None = None                             # media tensión: cable de guarda (opcional)
 
     def terreno(self, x):
         return _funcion_terreno(self.datos)(x)
@@ -247,6 +248,11 @@ def calcular_plantillado(datos: DatosLinea, proyecto: Proyecto) -> ResultadoPlan
         res.resumen["Circuitos"] = 1 + len(res.circuitos)
         res.resumen["Vanos sin distancia a terreno (otros circuitos)"] = int(tc["Vanos sin distancia a terreno"].iloc[1:].sum())
         res.resumen["Separaciones entre circuitos que no cumplen"] = n_sep
+    # ---------------------------------------------- cable de guarda (media tensión, opcional)
+    g = getattr(proyecto, "guarda", None)
+    if g is not None and g.activo and getattr(proyecto, "tipo_linea", "MT") != "AT" and len(datos.apoyos) > 1:
+        from .guarda_mt import calcular as calcular_guarda
+        res.guarda = calcular_guarda(datos, res, proyecto)
     # ---------------------------------------------- postes y templetes
     from .estructuras import verificar_estructuras
     estructuras = getattr(datos, "estructuras", None)

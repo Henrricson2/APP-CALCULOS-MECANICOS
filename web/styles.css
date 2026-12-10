@@ -481,3 +481,5 @@ tr.row-compartida input:disabled, tr.row-compartida select:disabled { color: var
 .paso-n { width: 24px; height: 24px; border-radius: 50%; background: var(--navy); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 700; }
 .paso .eh-chips { margin: 4px 0 0; align-items: center; }
 @media (max-width: 760px) { .circ-cuerpo, .circ-asis { grid-template-columns: 1fr; } }
+.switch-linea { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.circ-card .section-head .actions { display: flex; gap: 10px; align-items: center; }

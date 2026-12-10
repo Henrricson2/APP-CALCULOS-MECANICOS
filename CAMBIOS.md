@@ -1,5 +1,18 @@
 # Cambios
 
+## Versión 3.7.0 (2026-12-10)
+
+- **Cable de guarda opcional en media tensión.** Se activa con la casilla «Cable de guarda» en Estructuras y mapa
+  (tarjeta «Circuitos en los postes») o en Parámetros. Allí se eligen el cable (EHS 5/16", 3/8", Alumoweld,
+  OPGW), los cables por poste, el factor de flecha y la bayoneta supuesta.
+  - Su altura en cada poste sale de la **estructura EH** elegida (bayoneta o punta de poste de la lámina).
+  - El buscador de estructuras filtra «Con cable de guarda» cuando está activo. Las estructuras sin guarda en la
+    norma se marcan con ⚠ y se les supone una bayoneta.
+  - Se plantilla con su flecha a EDS = factor × la del conductor y se verifica su separación con la fase más
+    alta de la estructura.
+  - Sus cargas (tiro, viento, peso) se suman en postes y templetes. Se ve en el perfil, el PDF, el DXF (capa
+    CABLE_GUARDA), Resultados → «Cable de guarda» y el Excel.
+
 ## Versión 3.6.0 (2026-12-10)
 
 - **Varios circuitos y niveles de tensión en los mismos postes, fácil de manejar.**

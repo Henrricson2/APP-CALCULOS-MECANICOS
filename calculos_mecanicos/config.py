@@ -208,6 +208,30 @@ class Circuito:
 
 
 @dataclass
+class ConfigGuardaMT:
+    """Cable de guarda en media tensión (opcional).
+
+    Su altura sale de la ESTRUCTURA EH de cada poste (bayoneta o punta de poste de la lámina): en las
+    estructuras sin cable de guarda se supone una bayoneta `sobre_cima_m` por encima de la cima.
+    Se tiende para que su flecha a EDS sea `factor_flecha` × la del conductor y se verifica su
+    separación con la fase más alta; sus cargas se suman en postes y templetes."""
+    activo: bool = False
+    conductor: Conductor = field(default_factory=lambda: Conductor(**asdict(BIBLIOTECA_GUARDAS['EHS 5/16" (acero galvanizado, 7 hilos)'])))
+    factor_flecha: float = 0.90
+    sobre_cima_m: float = 1.15            # bayoneta típica de la EH-RAA-004 (estructuras «con cable de guarda»)
+    n_guardas: int = 1
+    peso_herrajes_kgf: float = 10.0
+
+    @classmethod
+    def desde_dict(cls, d: dict | None) -> "ConfigGuardaMT":
+        d = d or {}
+        base = asdict(cls())
+        g = Conductor(**{**base["conductor"], **(d.get("conductor") or {})})
+        datos = {k: d[k] for k in base if k in d and k != "conductor"}
+        return cls(**{**{k: v for k, v in base.items() if k != "conductor"}, **datos}, conductor=g)
+
+
+@dataclass
 class ConfigAT:
     """Alta tensión (115 / 230 kV) con torres de celosía o postes de las familias del catálogo.
 
@@ -264,6 +288,7 @@ class Proyecto:
     # «MT» media tensión (postes, ≤ 34,5 kV) · «AT» alta tensión (torres 115/230 kV): cálculos independientes
     tipo_linea: str = "MT"
     at: ConfigAT = field(default_factory=ConfigAT)
+    guarda: ConfigGuardaMT = field(default_factory=ConfigGuardaMT)   # cable de guarda en media tensión
 
     # ----------------------------- persistencia --------------------------
     def a_dict(self) -> dict:
@@ -302,6 +327,7 @@ class Proyecto:
         p.circuitos = [Circuito.desde_dict(c) for c in (d.get("circuitos") or []) if isinstance(c, dict)]
         p.tipo_linea = "AT" if d.get("tipo_linea") == "AT" else "MT"
         p.at = ConfigAT.desde_dict(d.get("at"))
+        p.guarda = ConfigGuardaMT.desde_dict(d.get("guarda"))
         return p
 
     def validar(self) -> list[str]:

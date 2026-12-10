@@ -1,14 +1,14 @@
 // App Cálculos Mecánicos MT — interfaz PWA (PC, web y celular).
 import { detectarMotor } from './motor.js?v=22';
-import { dibujarPerfil, paginas, paginasEscala, perfilInteractivo, abscisaK, COLORES_CIRCUITOS } from './perfil.js?v=17';
-import { instalarGeo } from './geo-ui.js?v=36';
+import { dibujarPerfil, paginas, paginasEscala, perfilInteractivo, abscisaK, COLORES_CIRCUITOS } from './perfil.js?v=18';
+import { instalarGeo } from './geo-ui.js?v=37';
 import { generarKML3D } from './earth3d.js?v=3';
 import { generarDXF, generarBibliotecaDXF } from './cad.js?v=3';
 import { visorProyecto } from './visor3d.js?v=2';
-import { cargarCatalogo } from './estructuras-eh.js?v=6';
+import { cargarCatalogo, geometriaGuardaEH } from './estructuras-eh.js?v=7';
 import { esAT, nivelAT, aplicarAT, aplicarMT, etiquetaTipo, tarjetasParametrosAT, enlazarParametrosAT, tarjetasResumenAT, tabsAT, tablaAT } from './at-ui.js?v=3';
 import { iniciarTramos, tramoActivo, hayRed, activar, volcar, serializarTramos, cargarTramos, totalEstructuras, payloadRed, resumenRed, colorTramo, sincronizar } from './tramos.js?v=1';
-import { dibujoPoste, abrirAsistenteCircuito, enlazarCircuitosPoste } from './circuitos-ui.js?v=1';
+import { dibujoPoste, abrirAsistenteCircuito, enlazarCircuitosPoste } from './circuitos-ui.js?v=2';
 import { cargarClima, buscarMunicipio, propuesta, aplicarClima, editadas, menosExigente, renombrar, NORMA, MODOS, DELTA_CONDUCTOR } from './clima.js?v=1';
 // celulares y tabletas con navegador antiguo
 if (!Array.prototype.at) Object.defineProperty(Array.prototype, 'at', { value(n) { n = Math.trunc(n) || 0; if (n < 0) n += this.length; return this[n]; }, configurable: true, writable: true });
@@ -182,6 +182,7 @@ function torreAuto(i) {
 }
 
 async function calcularRed({ irA } = {}) {
+  await completarGeometriaEH();
   volcar(S);
   if (!S.tramos.some((t) => (t.apoyos || []).length >= 2)) { toast('Ningún tramo tiene al menos 2 estructuras.', 'warn'); ir('datos'); return; }
   const btn = $('#btn-calcular'); btn.classList.add('loading');
@@ -218,6 +219,7 @@ async function calcularRed({ irA } = {}) {
 
 async function calcular({ irA } = {}) {
   if (hayRed(S)) return calcularRed({ irA });
+  if (S.proyecto.guarda?.activo) await completarGeometriaEH();
   if (S.apoyos.length < 2) { toast('Ingrese o importe al menos 2 apoyos.', 'warn'); ir('datos'); return; }
   const btn = $('#btn-calcular'); btn.classList.add('loading');
   try {
@@ -262,6 +264,7 @@ async function importarExcel(archivo) {
 }
 
 async function exportar(fmt) {
+  if (S.proyecto.guarda?.activo) await completarGeometriaEH();
   const red = hayRed(S) && S.exportarAlcance !== 'tramo';
   if (!red && S.apoyos.length < 2) return toast('No hay datos para exportar.', 'warn');
   try {
@@ -616,6 +619,42 @@ function tarjetaCircuitos() {
       <label class="field-group"><span class="field-label">Factor en el vano</span><input class="input" data-path="criterios.separacion_vano_factor" inputmode="decimal" value="${h(cr.separacion_vano_factor ?? 0.75)}"><span class="field-help">En el vano se admite factor × mínima (0.75, NESC 235C2b). Superior con flecha máxima, inferior a 20 °C (EDS).</span></label>
     </div></div>`;
 }
+// ------------------------------------------------- cable de guarda en media tensión (opcional)
+function tarjetaGuardaMT() {
+  const g = S.proyecto.guarda || {}, act = !!g.activo, gs = S.infoAT?.guardas || {};
+  const sinGuarda = act ? todasLasEstructuras().filter((a) => a.estructura && a.guarda_eh === false).length : 0;
+  return `<div class="card" style="margin-top:18px"><div class="section-head"><h2>Cable de guarda</h2>
+      <label class="switch-linea"><input type="checkbox" id="gmt-activo" ${act ? 'checked' : ''}> <b>${act ? 'Con cable de guarda' : 'Sin cable de guarda'}</b></label></div>
+    <p class="small muted" style="margin-top:0">Opcional. Su altura la da la <b>estructura EH</b> de cada poste (bayoneta o punta de poste de la lámina): elija estructuras «con cable de guarda» en Estructuras y mapa. En las que no lo traen se supone una bayoneta de la altura de abajo. Se tiende con su flecha a 20 °C igual a la fracción indicada de la del conductor, se verifica su separación con la fase más alta y sus cargas se suman en postes y templetes.</p>
+    ${act ? `<div class="form-grid cols-3">
+      <label class="field-group"><span class="field-label">Cable</span><select class="select" id="gmt-cable">${Object.entries(gs).map(([k, c]) => `<option value="${h(k)}" ${c.nombre === g.conductor?.nombre ? 'selected' : ''}>${h(k)}</option>`).join('')}${Object.values(gs).some((c) => c.nombre === g.conductor?.nombre) ? '' : `<option selected value="">${h(g.conductor?.nombre || '')}</option>`}</select></label>
+      <label class="field-group"><span class="field-label">Cables de guarda por poste</span><input class="input" data-path="guarda.n_guardas" inputmode="numeric" value="${h(g.n_guardas ?? 1)}"><span class="field-help">1 en poste sencillo; 2 en estructuras en H.</span></label>
+      <label class="field-group"><span class="field-label">Flecha del guarda / flecha del conductor</span><input class="input" data-path="guarda.factor_flecha" inputmode="decimal" value="${h(g.factor_flecha ?? 0.9)}"><span class="field-help">0,9 = el guarda queda un poco más tenso que el conductor.</span></label>
+      <label class="field-group"><span class="field-label">Bayoneta sobre la cima si la estructura no la trae (m)</span><input class="input" data-path="guarda.sobre_cima_m" inputmode="decimal" value="${h(g.sobre_cima_m ?? 1.15)}"></label>
+      <label class="field-group"><span class="field-label">Herrajes del guarda por poste (kgf)</span><input class="input" data-path="guarda.peso_herrajes_kgf" inputmode="decimal" value="${h(g.peso_herrajes_kgf ?? 10)}"></label></div>
+      ${sinGuarda ? `<p class="small" style="color:var(--danger)">⚠ ${sinGuarda} estructura(s) tienen una estructura EH sin cable de guarda: se les supone la bayoneta. Cámbielas por una «con cable de guarda» en Estructuras y mapa.</p>` : ''}` : ''}</div>`;
+}
+function todasLasEstructuras() { volcar(S); return (S.tramos || []).flatMap((t) => (t.id === S.tramoId ? S.apoyos : t.apoyos || [])); }
+function enlazarGuardaMT(vc) {
+  const sw = $('#gmt-activo', vc); if (!sw) return;
+  sw.onchange = async () => {
+    S.proyecto.guarda = { ...(S.defaults.guarda || {}), ...(S.proyecto.guarda || {}), activo: sw.checked };
+    await completarGeometriaEH(); marcarCambio(); ir('parametros', true);
+    toast(sw.checked ? 'Cable de guarda activado: su altura sale de la estructura EH de cada poste.' : 'Cable de guarda desactivado.', 'success');
+  };
+  const sel = $('#gmt-cable', vc);
+  if (sel) sel.onchange = () => { const c = S.infoAT?.guardas?.[sel.value]; if (!c) return; S.proyecto.guarda.conductor = clon(c); marcarCambio(); toast(`Cable de guarda ${c.nombre}.`, 'success'); };
+}
+/** Completa en cada estructura los datos de la lámina EH que usa el cálculo (guarda y fase más alta). */
+async function completarGeometriaEH() {
+  const faltan = todasLasEstructuras().filter((a) => a.estructura_id && a.guarda_eh === undefined);
+  if (!faltan.length) return;
+  try {
+    const cat = await cargarCatalogo(); const por = Object.fromEntries((cat.estructuras || []).map((e) => [e.id, e]));
+    faltan.forEach((a) => { const e = por[a.estructura_id]; if (e) Object.assign(a, geometriaGuardaEH(e)); });
+  } catch (e) { console.warn('Catálogo EH:', e.message); }
+}
+
 function modalConductorCircuito(i) {
   const c = S.proyecto.circuitos[i];
   const m = modal(`Conductor · ${c.nombre}`, `<div class="form-grid cols-2">${CAMPOS_CONDUCTOR.map(([k, etq, txt]) => `<label class="field-group"><span class="field-label">${etq}</span><input class="input" data-k="${k}" ${txt ? '' : 'inputmode="decimal"'} value="${h(c.conductor?.[k] ?? '')}"></label>`).join('')}</div><p class="small muted">Datos de catálogo: confírmelos con la ficha técnica del fabricante.</p>`,
@@ -639,7 +678,7 @@ function enlazarCircuitos(vc) {
     const c = S.conductores[e.target.value]; if (!c) return;
     S.proyecto.conductor = clon(c); marcarCambio(); ir('parametros', true); toast(`Conductor ${c.nombre} cargado en el circuito principal.`, 'success');
   };
-  const ctx = { S, $, $$, h, modal, toast, clon, num, marcarCambio, alTerminar: () => ir('parametros', true) };
+  const ctx = { S, $, $$, h, modal, toast, clon, num, marcarCambio, completarGeometriaEH, alTerminar: () => ir('parametros', true) };
   add.onclick = () => abrirAsistenteCircuito(ctx, null);
   enlazarCircuitosPoste(vc, ctx);
   $$('[data-cdel]', vc).forEach((b) => b.onclick = () => { S.proyecto.circuitos.splice(+b.dataset.cdel, 1); marcarCambio(); ir('parametros', true); });
@@ -750,7 +789,7 @@ const VISTAS = {
           ${campo('conductor.coef_dilatacion', 'Coef. dilatación α (1/°C)', c.coef_dilatacion)}
           ${campo('conductor.diametro_mm', 'Diámetro exterior (mm)', c.diametro_mm)}
         </div></div>
-      ${AT ? tarjetasParametrosAT(S, { h, nf }) : tarjetaCircuitos()}
+      ${AT ? tarjetasParametrosAT(S, { h, nf }) : tarjetaCircuitos() + tarjetaGuardaMT()}
       ${tarjetaClima()}
       <div class="card"><div class="section-head"><h2>Hipótesis de cálculo</h2><span class="muted small">Límite vacío = solo verificación</span></div>
         <div class="table-wrap" style="max-height:none"><table><thead><tr><th>Hipótesis</th><th>T (°C)</th><th>Viento (km/h)</th><th>Hielo (kgf/m)</th><th>Límite (% rotura)</th></tr></thead><tbody>${hip}</tbody></table></div></div>
@@ -806,7 +845,7 @@ const VISTAS = {
     <div class="card"><div class="perfil-bar"><div class="perfil-nav"><button class="btn btn-small" id="pag-ant">◀</button><select class="select" id="pag-sel" style="width:auto">${opts}</select><button class="btn btn-small" id="pag-sig">▶</button></div>
       <div class="actions">${botonColocar()}<span class="muted small" id="pag-info"></span></div></div>${avisoColocar()}
       <div class="perfil-wrap" id="perfil-svg"></div>
-      <div class="perfil-legend"><span><i style="border-color:#1f6fb2"></i>${(r.perfil.circuitos || []).length ? `${h(r.perfil.circuito_principal || 'Circuito 1')} · ` : ''}${r.perfil.at ? 'Fase inferior · ' : ''}Conductor caliente (${h(S.proyecto.hipotesis_plantillado)})</span>${r.perfil.modo === 'cambio_estado' ? `<span><i style="border-color:#7fb6df;border-top-style:dashed"></i>Conductor frío (${h(S.proyecto.hipotesis_arrancamiento)})</span>` : ''}${r.perfil.terreno ? `<span><i style="border-color:#a07c4a"></i>Terreno</span><span><i style="border-color:#c84c4c;border-top-style:dashed"></i>Distancia mínima ${nf(r.perfil.dmin)} m</span>` : ''}${leyCirc}${r.perfil.at ? '<span><i style="border-color:#1f6fb2;opacity:.7"></i>Fases medias y superior (a la altura de cada torre)</span><span><i style="border-color:#2e7d32;border-top-style:dashed"></i>Cable de guarda</span><span><i style="border-color:#5b6b7a"></i>Torre (cotas de fases y guarda)</span>' : ''}<span>■ Retención · ● Suspensión</span></div></div>`;
+      <div class="perfil-legend"><span><i style="border-color:#1f6fb2"></i>${(r.perfil.circuitos || []).length ? `${h(r.perfil.circuito_principal || 'Circuito 1')} · ` : ''}${r.perfil.at ? 'Fase inferior · ' : ''}Conductor caliente (${h(S.proyecto.hipotesis_plantillado)})</span>${r.perfil.modo === 'cambio_estado' ? `<span><i style="border-color:#7fb6df;border-top-style:dashed"></i>Conductor frío (${h(S.proyecto.hipotesis_arrancamiento)})</span>` : ''}${r.perfil.terreno ? `<span><i style="border-color:#a07c4a"></i>Terreno</span><span><i style="border-color:#c84c4c;border-top-style:dashed"></i>Distancia mínima ${nf(r.perfil.dmin)} m</span>` : ''}${leyCirc}${r.perfil.guarda ? '<span><i style="border-color:#2e7d32;border-top-style:dashed"></i>Cable de guarda</span>' : ''}${r.perfil.at ? '<span><i style="border-color:#1f6fb2;opacity:.7"></i>Fases medias y superior (a la altura de cada torre)</span><span><i style="border-color:#2e7d32;border-top-style:dashed"></i>Cable de guarda</span><span><i style="border-color:#5b6b7a"></i>Torre (cotas de fases y guarda)</span>' : ''}<span>■ Retención · ● Suspensión</span></div></div>`;
   },
 
   resultados() {
@@ -814,7 +853,7 @@ const VISTAS = {
     if (!r) return sinResultado();
     const pc = r.perfil.circuitos || [];
     const tabs = [['vanos', pc.length ? `Vanos ${r.perfil.circuito_principal || 'Circuito 1'}` : 'Vanos'], ...pc.map((c, n) => [`cv${n}`, `Vanos ${c.nombre}`]),
-      ['apoyos', 'Apoyos'], ...(r.postes ? [['postes', 'Postes y templetes']] : []),
+      ['apoyos', 'Apoyos'], ...(r.postes ? [['postes', 'Postes y templetes']] : []), ...(r.guarda ? [['guarda', 'Cable de guarda']] : []),
       ...(r.circuitos ? [['circuitos', 'Circuitos'], ...(r.separaciones ? [['separaciones', 'Separación entre circuitos']] : []), ...(r.cargas_circuitos ? [['cargas_circuitos', 'Cargas por circuito']] : [])] : []),
       ...tabsAT(r), ['secciones', 'Secciones de tendido']];
     if (r.at) tabs[0][1] = 'Vanos (fase más baja)';
@@ -967,7 +1006,7 @@ const ENLACES = {
       const c = S.conductores[e.target.value]; if (!c) return;
       S.proyecto.conductor = clon(c); marcarCambio(); ir('parametros', true); toast(`Conductor ${c.nombre} cargado.`, 'success');
     };
-    if (esAT(S)) enlazarParametrosAT(vc, { S, $, $$, num, toast, marcarCambio, ir, clon, modal }); else enlazarCircuitos(vc);
+    if (esAT(S)) enlazarParametrosAT(vc, { S, $, $$, num, toast, marcarCambio, ir, clon, modal }); else { enlazarCircuitos(vc); enlazarGuardaMT(vc); }
     const tl = $('#tipo-linea', vc);
     if (tl) tl.onchange = () => {
       const v = tl.value, aAT = v.startsWith('AT'), nivel = v.slice(2);
@@ -1030,7 +1069,7 @@ const ENLACES = {
 const GEO = instalarGeo({
   S, $, $$, h, nf, num, toast, modal, cargando, descargar, clon, fusionar,
   pegarTerreno: () => modalPegar('terreno'), estadoProyecto, aplicarEstado,
-  ir, marcarCambio, guardar, calcular, actualizarCabecera, asegurarMotor, enlazarAcciones, importarExcel, exportar, cambiarTramo,
+  ir, marcarCambio, guardar, calcular, actualizarCabecera, asegurarMotor, enlazarAcciones, importarExcel, exportar, cambiarTramo, completarGeometriaEH,
   climaProyecto: (proyecto, municipio) => aplicarClima(proyecto, buscarMunicipio(S.clima, municipio)),
   asegurarClima: () => asegurarClima(),
 });
