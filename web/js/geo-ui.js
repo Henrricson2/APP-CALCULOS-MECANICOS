@@ -2,6 +2,7 @@
 // pestaña «Estructuras y mapa»: tabla CRUD sincronizada con el mapa (Leaflet, Google o planta propia), deshacer/rehacer.
 import { obtenerCotas, FUENTES, muestrasRecorrido, vincenty } from './elevacion.js?v=6';
 import { PlantaSVG, PlantaGoogle, PlantaLeaflet, cargarGoogle, cargarLeaflet } from './mapa.js?v=17';
+import { tarjetaCircuitosPoste, enlazarCircuitosPoste } from './circuitos-ui.js?v=1';
 import { iniciarTramos, tramoActivo, tramoPorId, hayRed, activar, volcar, sincronizar, colorTramo, derivacionesDe, nuevoIdTramo } from './tramos.js?v=1';
 import { esAT, nivelAT, opcionesTorre, opcionesPata, torreAT, faseBajaAT, aplicarAT, catalogoAT, abrirSelectorAT, imgTorre, torreAutoJS } from './at-ui.js?v=3';
 import { leerCapa, leerVisibilidad, guardarVisibilidad, borrarVisibilidad } from './capas-kml.js?v=1';
@@ -398,6 +399,7 @@ export function instalarGeo(C) {
       <div class="dm-layout">
         <div class="dm-izq">
           ${tarjetaTramos()}
+          ${esAT(S) ? '' : tarjetaCircuitosPoste(S, h)}
           <div class="card dm-form-card">
             <div class="dm-masiva"><div><b>📥 Registro masivo</b><span class="small muted"> · Excel con columnas <b>Name</b>, <b>Latitud</b>, <b>Longitud</b>. ${esAT(S) ? 'Se registran con torre automática (por ángulo).' : 'Se registran como poste de 14 m · 750 kgf.'}</span></div>
               <div class="actions"><button type="button" class="btn btn-primary btn-small" id="f-excel-btn">📥 Cargar estructuras desde Excel</button><button type="button" class="btn btn-small btn-soft" id="f-excel-plantilla">⇩ Plantilla</button></div>
@@ -1084,6 +1086,7 @@ export function instalarGeo(C) {
     $('#dm-pegar', vc).onclick = pegarVarias;
     enlazarInfra(vc);
     $('#dm-borrar-todo', vc).onclick = eliminarTodas;
+    enlazarCircuitosPoste(vc, { S, $, $$, h, modal, toast, clon: C.clon, num, marcarCambio: C.marcarCambio, alTerminar: () => C.ir('datos', true) });
     $('#tr-nuevo', vc).onclick = nuevoTramo; $('#tr-deriv', vc).onclick = () => nuevaDerivacion();
     if ($('#tr-editar', vc)) { $('#tr-editar', vc).onclick = editarTramo; $('#tr-quitar', vc).onclick = quitarTramo; }
     $('#f-excel-btn', vc).onclick = () => $('#f-excel', vc).click();

@@ -1,13 +1,14 @@
 // App Cálculos Mecánicos MT — interfaz PWA (PC, web y celular).
 import { detectarMotor } from './motor.js?v=22';
 import { dibujarPerfil, paginas, paginasEscala, perfilInteractivo, abscisaK, COLORES_CIRCUITOS } from './perfil.js?v=17';
-import { instalarGeo } from './geo-ui.js?v=35';
+import { instalarGeo } from './geo-ui.js?v=36';
 import { generarKML3D } from './earth3d.js?v=3';
 import { generarDXF, generarBibliotecaDXF } from './cad.js?v=3';
 import { visorProyecto } from './visor3d.js?v=2';
 import { cargarCatalogo } from './estructuras-eh.js?v=6';
 import { esAT, nivelAT, aplicarAT, aplicarMT, etiquetaTipo, tarjetasParametrosAT, enlazarParametrosAT, tarjetasResumenAT, tabsAT, tablaAT } from './at-ui.js?v=3';
 import { iniciarTramos, tramoActivo, hayRed, activar, volcar, serializarTramos, cargarTramos, totalEstructuras, payloadRed, resumenRed, colorTramo, sincronizar } from './tramos.js?v=1';
+import { dibujoPoste, abrirAsistenteCircuito, enlazarCircuitosPoste } from './circuitos-ui.js?v=1';
 import { cargarClima, buscarMunicipio, propuesta, aplicarClima, editadas, menosExigente, renombrar, NORMA, MODOS, DELTA_CONDUCTOR } from './clima.js?v=1';
 // celulares y tabletas con navegador antiguo
 if (!Array.prototype.at) Object.defineProperty(Array.prototype, 'at', { value(n) { n = Math.trunc(n) || 0; if (n < 0) n += this.length; return this[n]; }, configurable: true, writable: true });
@@ -593,9 +594,13 @@ function tarjetaCircuitos() {
     <td><select class="select" data-ck="hasta" data-texto="1">${opAp(c.hasta, 'Fin de la línea')}</select></td>
     <td><input class="input" data-ck="bajo_cima_m" inputmode="decimal" value="${h(c.bajo_cima_m)}" style="width:70px"></td>
     <td><input class="input" data-ck="peso_herrajes_kgf" inputmode="decimal" value="${h(c.peso_herrajes_kgf ?? 40)}" style="width:70px"></td>
-    <td><button class="del" data-cdel="${i}" title="Quitar circuito">✕</button></td></tr>`).join('');
-  return `<div class="card"><div class="section-head"><h2>Circuitos en las mismas estructuras <span class="badge">${1 + cs.length}</span></h2><button class="btn btn-small btn-soft" id="circ-add">＋ Agregar circuito</button></div>
+    <td style="white-space:nowrap"><button class="btn btn-small" data-circ-edit="${i}" title="Editar con el asistente">✎</button><button class="del" data-cdel="${i}" title="Quitar circuito">✕</button></td></tr>`).join('');
+  const dib = dibujoPoste(S, { ancho: 320 });
+  return `<div class="card"><div class="section-head"><h2>Circuitos en las mismas estructuras <span class="badge">${1 + cs.length}</span></h2><button class="btn btn-small btn-primary" id="circ-add" title="Asistente paso a paso: tensión, conductor, por dónde va y altura en el poste">＋ Agregar circuito</button></div>
+    <div class="circ-cuerpo" style="margin-bottom:10px"><div class="circ-dibujo">${dib.svg}</div><div>
+    ${dib.avisos.length ? `<p class="small">${dib.avisos.join('<br>')}</p>` : ''}
     <p class="small muted" style="margin-top:0">Una misma estructura puede llevar varios circuitos (p. ej. un poste de 14 m con dos de 34,5 kV y dos de 13,8 kV). El <b>circuito principal</b> usa el conductor y los criterios de esta página y recorre toda la línea. Cada circuito adicional ocupa un <b>tramo</b> (desde–hasta) con su propio conductor, tensión, fases y altura de montaje. Se plantilla cada circuito, se verifica su distancia al terreno y la <b>separación entre circuitos</b>, y sus cargas se <b>suman</b> en la verificación de postes y templetes.</p>
+    <p class="small muted">Use <b>＋ Agregar circuito</b> (o ✎ en una fila): un asistente pide la tensión, el conductor, por dónde va y la altura en el poste, y muestra el poste con las crucetas mientras elige. La tabla de abajo sirve para ajustes finos.</p></div></div>
     <div class="table-wrap" style="max-height:none"><table class="tabla-circ"><thead><tr><th></th><th>Circuito</th><th>kV</th><th>Conductor</th><th>Fases</th><th>Desde</th><th>Hasta</th><th title="Distancia del punto de amarre bajo la cima del poste">Amarre bajo cima (m)</th><th title="Crucetas, aisladores y herrajes de este circuito">Herrajes (kgf)</th><th></th></tr></thead>
     <tbody><tr class="fila-principal"><td></td><td><span class="circ-color" style="background:#1f6fb2"></span><input class="input" data-path="criterios.nombre_circuito_principal" data-texto="1" data-rerender="1" value="${h(cr.nombre_circuito_principal ?? 'Circuito 1')}" style="min-width:120px">
       <div class="small muted">Principal · toda la línea</div></td>
@@ -604,18 +609,12 @@ function tarjetaCircuitos() {
       <td><input class="input" data-path="criterios.n_fases" data-rerender="1" inputmode="numeric" value="${h(cr.n_fases)}" style="width:52px"></td>
       <td class="small muted">Inicio</td><td class="small muted">Fin</td>
       <td><input class="input" data-path="criterios.amarre_bajo_cima_m" data-rerender="1" inputmode="decimal" value="${h(cr.amarre_bajo_cima_m ?? 0.7)}" style="width:70px"></td>
-      <td><input class="input" data-path="criterios.peso_herrajes_kgf" data-rerender="1" inputmode="decimal" value="${h(cr.peso_herrajes_kgf ?? 40)}" style="width:70px"></td><td></td></tr>${filas}</tbody></table></div>
+      <td><input class="input" data-path="criterios.peso_herrajes_kgf" data-rerender="1" inputmode="decimal" value="${h(cr.peso_herrajes_kgf ?? 40)}" style="width:70px"></td><td><button class="btn btn-small" data-circ-edit="-1" title="Editar el circuito principal con el asistente">✎</button></td></tr>${filas}</tbody></table></div>
     <p class="small muted">${cs.length ? `La línea lleva ${1 + cs.length} circuitos: el principal más ${cs.length} adicional(es).` : 'La primera fila es el <b>circuito principal</b> de la línea (siempre existe; no es un circuito agregado). Puede editar sus datos aquí mismo. Use «＋ Agregar circuito» solo si las estructuras llevan otro circuito.'}</p>
     <div class="form-grid cols-3" style="margin-top:12px">
       <label class="field-group"><span class="field-label">Separación vertical mínima entre circuitos (m)</span><input class="input" data-path="criterios.separacion_min_circuitos_m" inputmode="decimal" value="${h(cr.separacion_min_circuitos_m ?? 1.2)}"><span class="field-help">Exigida en los apoyos. Verifíquela contra RETIE y la norma del operador de red.</span></label>
       <label class="field-group"><span class="field-label">Factor en el vano</span><input class="input" data-path="criterios.separacion_vano_factor" inputmode="decimal" value="${h(cr.separacion_vano_factor ?? 0.75)}"><span class="field-help">En el vano se admite factor × mínima (0.75, NESC 235C2b). Superior con flecha máxima, inferior a 20 °C (EDS).</span></label>
     </div></div>`;
-}
-function nuevoCircuito() {
-  const cs = S.proyecto.circuitos || [];
-  const ult = cs[cs.length - 1];
-  const bajo = +((ult ? +ult.bajo_cima_m : +(S.proyecto.criterios.amarre_bajo_cima_m ?? 0.7)) + 1.2).toFixed(2);
-  return { nombre: `Circuito ${cs.length + 2}`, tension_kv: 13.8, conductor: clon(S.proyecto.conductor), n_fases: 3, desde: '', hasta: '', bajo_cima_m: bajo, peso_herrajes_kgf: 40, long_cadena_aisladores_m: 0, activo: true };
 }
 function modalConductorCircuito(i) {
   const c = S.proyecto.circuitos[i];
@@ -640,7 +639,9 @@ function enlazarCircuitos(vc) {
     const c = S.conductores[e.target.value]; if (!c) return;
     S.proyecto.conductor = clon(c); marcarCambio(); ir('parametros', true); toast(`Conductor ${c.nombre} cargado en el circuito principal.`, 'success');
   };
-  add.onclick = () => { S.proyecto.circuitos = S.proyecto.circuitos || []; S.proyecto.circuitos.push(nuevoCircuito()); marcarCambio(); ir('parametros', true); toast('Circuito agregado: elija su conductor, tramo y altura de montaje.', 'success'); };
+  const ctx = { S, $, $$, h, modal, toast, clon, num, marcarCambio, alTerminar: () => ir('parametros', true) };
+  add.onclick = () => abrirAsistenteCircuito(ctx, null);
+  enlazarCircuitosPoste(vc, ctx);
   $$('[data-cdel]', vc).forEach((b) => b.onclick = () => { S.proyecto.circuitos.splice(+b.dataset.cdel, 1); marcarCambio(); ir('parametros', true); });
   $$('[data-cedit]', vc).forEach((b) => b.onclick = () => modalConductorCircuito(+b.dataset.cedit));
   $$('[data-ck]', vc).forEach((el) => el.addEventListener('change', () => {

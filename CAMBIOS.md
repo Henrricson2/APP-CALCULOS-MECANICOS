@@ -1,5 +1,18 @@
 # Cambios
 
+## Versión 3.6.0 (2026-12-10)
+
+- **Varios circuitos y niveles de tensión en los mismos postes, fácil de manejar.**
+  - **Asistente «＋ Agregar circuito»** en Estructuras y mapa y en Parámetros. Va paso a paso: tensión (13,2,
+    13,8, 34,5, 44 kV u otra), conductor y fases, por dónde va (toda la línea o un tramo desde–hasta), altura en
+    el poste y nombre.
+  - **Vista previa del poste** con las crucetas de cada circuito, sus alturas sobre el suelo y la separación
+    entre circuitos (✓ o ✗ contra la mínima).
+  - **«Mayor tensión arriba»:** reubica todos los circuitos por tensión, separados la mínima.
+  - El circuito principal también se edita con el asistente (✎).
+- **Tarjeta «Circuitos en los postes»** en Estructuras y mapa: dibujo del poste y lista de circuitos para editar
+  o quitar. La tabla de Parámetros sigue disponible para ajustes finos.
+
 ## Versión 3.5.1 (2026-12-10)
 
 - **Alta tensión: todas las fases en el perfil.** Cada nivel de fases (inferior, medio(s) y superior) se plantilla
