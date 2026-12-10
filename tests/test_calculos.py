@@ -854,3 +854,31 @@ def test_red_exporta_un_archivo_con_todos_los_tramos(tmp_path):
     assert kml.count("<LineString>") == 3 and "Ramal 1" in kml
     dxf = motor.exportar(p, "dxf")[0].decode("cp1252", "replace")
     assert "Principal" in dxf and "Ramal 1" in dxf and "Red 2" in dxf
+
+
+def test_at_todas_las_fases_a_la_altura_de_cada_torre():
+    from calculos_mecanicos import motor
+    from calculos_mecanicos.familias_at_datos import DATOS
+    p = _red("AT")
+    t = p["tramos"][0]
+    r = motor.calcular({"proyecto": p["proyecto"], "apoyos": t["apoyos"]})
+    assert r["ok"], r
+    fases = r["perfil"]["at"]["fases"]
+    assert len(fases) == 2 and all(len(n) == 2 for n in fases)          # media y superior, 2 vanos
+    torres = _filas(r["at"]["torres"])
+    c3 = DATOS["torres"]["115"]["C3"]
+    alto = max(h for _, h in c3["fases"])
+    assert torres[1]["Fase alta (m)"] == pytest.approx(alto) and torres[1]["Guarda (m)"] == pytest.approx(c3["H"])
+    # la fase superior llega a la torre C3 a su altura (cota base + fase alta)
+    base = r["perfil"]["at"]["torres"][1]["base"]
+    assert fases[-1][0]["y"][-1] == pytest.approx(base + alto, abs=0.01)
+
+
+def test_red_exporta_aunque_un_tramo_no_se_pueda_calcular():
+    import io
+    from calculos_mecanicos import motor
+    p = _red()
+    p["tramos"][2]["apoyos"][1]["z"] = None           # Red 2 sin cota en una estructura
+    x = pd.read_excel(io.BytesIO(motor.exportar(p, "xlsx")[0]), sheet_name="Red")
+    assert "NO INCLUIDO" in " ".join(x["Estado"].astype(str)) and "Red 2" in list(x["Tramo"])
+    assert len(motor.exportar(p, "dxf")[0]) > 1000 and len(motor.exportar(p, "pdf")[0]) > 1000

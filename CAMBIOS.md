@@ -1,5 +1,15 @@
 # Cambios
 
+## Versión 3.5.1 (2026-12-10)
+
+- **Alta tensión: todas las fases en el perfil.** Cada nivel de fases (inferior, medio(s) y superior) se plantilla
+  con las alturas que da cada torre según su tipo y su pata (A1 a 12,9/14,9/16,9 m, D3 a 23,5/25,5/27,5 m…), y se
+  dibuja en pantalla, PDF y DXF (capa FASES_SUPERIORES). La fase inferior sigue gobernando la distancia al terreno.
+  El cable de guarda va a la altura de cada torre. La separación guarda–fase se verifica contra la fase superior
+  real. La tabla de torres trae alturas de fases, fase alta y guarda sobre la fase alta.
+- **Exportar la red:** si un tramo aún no se puede calcular (por ejemplo, estructuras sin cota Z), ya no bloquea el
+  DXF, el PDF ni el Excel. Se exportan los tramos calculados y el archivo dice cuáles faltaron y por qué.
+
 ## Versión 3.5.0 (2026-12-10)
 
 - **Red de varios tramos en un mismo proyecto.**

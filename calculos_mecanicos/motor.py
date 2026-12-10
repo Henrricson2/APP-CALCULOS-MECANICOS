@@ -314,6 +314,15 @@ def resolver_red(payload: dict) -> list[dict]:
     return out
 
 
+def _motivo(errores: list[str]) -> str:
+    """Resumen corto de por qué un tramo no se calculó."""
+    errs = [e for e in errores if not e.startswith("Corrija los errores")]
+    sin_z = [e for e in errs if "sin cota Z" in e]
+    if sin_z:
+        return f"{len(sin_z)} estructura(s) sin cota Z (obtenga el perfil del terreno de este tramo)"
+    return errs[0] if errs else "no se pudo calcular"
+
+
 def calcular_red(payload: dict) -> dict:
     tramos = resolver_red(payload)
     salida = []
@@ -449,18 +458,18 @@ def exportar(payload: dict, formato: str) -> tuple[bytes, str, str]:
     fn = {"xlsx": exportar_excel, "pdf": exportar_pdf, "dxf": exportar_dxf}[formato]
     if payload.get("tramos"):           # red de varios tramos: un solo archivo con todos
         red = resolver_red(payload)
-        malos = [f"{o['nombre']}: {e}" for o in red if not o["ok"] and (not payload.get("solo") or o["id"] == payload["solo"])
-                 for e in o["errores"] if not e.startswith("El tramo tiene menos de dos")]
-        if malos:
-            raise ErrorCalculo("\n- ".join(["No se pudieron calcular todos los tramos"] + malos))
         solo = payload.get("solo")
         lista = [(o["nombre"], o["res"]) for o in red if o["ok"] and (not solo or o["id"] == solo)]
+        # los tramos que aún no se pueden calcular (sin cotas, menos de dos estructuras…) no frenan el archivo:
+        # se exporta lo que sí se calculó y se dice cuáles faltaron y por qué
+        omitidos = [(o["nombre"], _motivo(o["errores"])) for o in red if not o["ok"] and not solo]
         if not lista:
-            raise ErrorCalculo("El tramo no tiene al menos dos estructuras." if solo else "Ningún tramo tiene al menos dos estructuras.")
+            malos = [f"{o['nombre']}: {e}" for o in red if not o["ok"] and (not solo or o["id"] == solo) for e in o["errores"]]
+            raise ErrorCalculo("\n- ".join(["No hay tramos calculables para exportar"] + malos))
         base = _base(lista[0][1].proyecto.nombre) + ("_RED" if len(lista) > 1 else "_" + _base(lista[0][0])[:30])
         with tempfile.TemporaryDirectory() as tmp:
             ruta = Path(tmp) / f"salida{sufijo}"
-            fn(None, ruta, tramos=lista)
+            fn(None, ruta, tramos=lista, omitidos=omitidos)
             return ruta.read_bytes(), base + sufijo, mime
     proyecto, _, res = _resolver(payload)
     base = _base(proyecto.nombre)

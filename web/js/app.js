@@ -1,6 +1,6 @@
 // App Cálculos Mecánicos MT — interfaz PWA (PC, web y celular).
 import { detectarMotor } from './motor.js?v=22';
-import { dibujarPerfil, paginas, paginasEscala, perfilInteractivo, abscisaK, COLORES_CIRCUITOS } from './perfil.js?v=16';
+import { dibujarPerfil, paginas, paginasEscala, perfilInteractivo, abscisaK, COLORES_CIRCUITOS } from './perfil.js?v=17';
 import { instalarGeo } from './geo-ui.js?v=35';
 import { generarKML3D } from './earth3d.js?v=3';
 import { generarDXF, generarBibliotecaDXF } from './cad.js?v=3';
@@ -270,6 +270,11 @@ async function exportar(fmt) {
     const datos = hayRed(S) ? { ...payloadRed(S, S.archivo || 'web'), ...(red ? {} : { solo: S.tramoId }) } : payload();
     const { blob, nombre } = await S.motor.exportar(datos, fmt);
     cargando(''); descargar(blob, nombre); toast(`${nombre} descargado.`, 'success');
+    if (red) { // tramos que el motor no pudo incluir (se exportó lo demás)
+      volcar(S);
+      const faltan = S.tramos.filter((t) => (t.apoyos || []).length < 2 || (t.apoyos || []).some((a) => a.lat != null && a.z == null));
+      if (faltan.length) toast(`No se incluyeron en el archivo: ${faltan.map((t) => `«${t.nombre}»`).join(', ')} (menos de dos estructuras o estructuras sin cota Z: obtenga su perfil del terreno).`, 'warn');
+    }
   } catch (e) { cargando(''); toast('No se pudo exportar: ' + e.message, 'error'); }
 }
 
@@ -800,7 +805,7 @@ const VISTAS = {
     <div class="card"><div class="perfil-bar"><div class="perfil-nav"><button class="btn btn-small" id="pag-ant">◀</button><select class="select" id="pag-sel" style="width:auto">${opts}</select><button class="btn btn-small" id="pag-sig">▶</button></div>
       <div class="actions">${botonColocar()}<span class="muted small" id="pag-info"></span></div></div>${avisoColocar()}
       <div class="perfil-wrap" id="perfil-svg"></div>
-      <div class="perfil-legend"><span><i style="border-color:#1f6fb2"></i>${(r.perfil.circuitos || []).length ? `${h(r.perfil.circuito_principal || 'Circuito 1')} · ` : ''}Conductor caliente (${h(S.proyecto.hipotesis_plantillado)})</span>${r.perfil.modo === 'cambio_estado' ? `<span><i style="border-color:#7fb6df;border-top-style:dashed"></i>Conductor frío (${h(S.proyecto.hipotesis_arrancamiento)})</span>` : ''}${r.perfil.terreno ? `<span><i style="border-color:#a07c4a"></i>Terreno</span><span><i style="border-color:#c84c4c;border-top-style:dashed"></i>Distancia mínima ${nf(r.perfil.dmin)} m</span>` : ''}${leyCirc}${r.perfil.at ? '<span><i style="border-color:#2e7d32;border-top-style:dashed"></i>Cable de guarda</span><span><i style="border-color:#5b6b7a"></i>Torre (cotas de fases y guarda)</span>' : ''}<span>■ Retención · ● Suspensión</span></div></div>`;
+      <div class="perfil-legend"><span><i style="border-color:#1f6fb2"></i>${(r.perfil.circuitos || []).length ? `${h(r.perfil.circuito_principal || 'Circuito 1')} · ` : ''}${r.perfil.at ? 'Fase inferior · ' : ''}Conductor caliente (${h(S.proyecto.hipotesis_plantillado)})</span>${r.perfil.modo === 'cambio_estado' ? `<span><i style="border-color:#7fb6df;border-top-style:dashed"></i>Conductor frío (${h(S.proyecto.hipotesis_arrancamiento)})</span>` : ''}${r.perfil.terreno ? `<span><i style="border-color:#a07c4a"></i>Terreno</span><span><i style="border-color:#c84c4c;border-top-style:dashed"></i>Distancia mínima ${nf(r.perfil.dmin)} m</span>` : ''}${leyCirc}${r.perfil.at ? '<span><i style="border-color:#1f6fb2;opacity:.7"></i>Fases medias y superior (a la altura de cada torre)</span><span><i style="border-color:#2e7d32;border-top-style:dashed"></i>Cable de guarda</span><span><i style="border-color:#5b6b7a"></i>Torre (cotas de fases y guarda)</span>' : ''}<span>■ Retención · ● Suspensión</span></div></div>`;
   },
 
   resultados() {

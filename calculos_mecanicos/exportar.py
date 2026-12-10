@@ -162,6 +162,11 @@ def dibujar_perfil(ax, res: ResultadoPlantillado, inicio: int, fin: int, escala=
         for k, cg in enumerate(res.at["res_guarda"].catenarias[inicio:fin]):
             x, y = cg.muestrear(npts)
             ax.plot(x, y, color="#2e7d32", lw=1.1, ls="--", label="Cable de guarda" if k == 0 else None)
+        for j, rf in enumerate(res.at.get("res_fases", [])[1:]):     # fases medias y superior
+            for k, cf_ in enumerate(rf.catenarias[inicio:fin]):
+                x, y = cf_.muestrear(npts)
+                ax.plot(x, y, color="#1f6fb2", lw=0.9, alpha=0.75,
+                        label="Otras fases (medias y superior)" if j == 0 and k == 0 else None)
 
     vistos = set()
     for n, cr, k, c in _vanos_circuitos(res, inicio, fin):
@@ -277,7 +282,7 @@ def _hojas_excel(res: ResultadoPlantillado) -> dict:
     return hojas
 
 
-def _hojas_red(tramos) -> dict:
+def _hojas_red(tramos, omitidos=None) -> dict:
     """Varios tramos en un solo libro: cada hoja junta los tramos con una columna «Tramo»."""
     filas = []
     for nombre, r in tramos:
@@ -286,7 +291,9 @@ def _hojas_red(tramos) -> dict:
                       **{k: s.get(k) for k in ("Número de vanos", "Longitud horizontal (m)", "Vanos que no cumplen distancia",
                                                "Apoyos con arrancamiento", "Postes que requieren templete", "Torres que no cumplen")
                          if k in s},
-                      "Advertencias": len(r.advertencias or [])})
+                      "Advertencias": len(r.advertencias or []), "Estado": "Calculado"})
+    for nombre, motivo in omitidos or []:
+        filas.append({"Tramo": nombre, "Estado": f"NO INCLUIDO: {motivo}"})
     hojas = {"Red": pd.DataFrame(filas)}
     for nombre, r in tramos:
         for hoja, df in _hojas_excel(r).items():
@@ -296,13 +303,13 @@ def _hojas_red(tramos) -> dict:
     return hojas
 
 
-def exportar_excel(res: ResultadoPlantillado | None, ruta: str | Path, tramos=None) -> Path:
+def exportar_excel(res: ResultadoPlantillado | None, ruta: str | Path, tramos=None, omitidos=None) -> Path:
     """`tramos` = [(nombre, resultado), …] para exportar una red de varios tramos en un solo libro."""
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
 
     ruta = Path(ruta)
-    hojas = _hojas_red(tramos) if tramos else _hojas_excel(res)
+    hojas = _hojas_red(tramos, omitidos) if tramos else _hojas_excel(res)
     with pd.ExcelWriter(ruta, engine="openpyxl") as xw:
         for nombre, df in hojas.items():
             df.to_excel(xw, sheet_name=nombre, index=False)
@@ -330,7 +337,7 @@ def exportar_excel(res: ResultadoPlantillado | None, ruta: str | Path, tramos=No
 # ===========================================================================
 # PDF
 # ===========================================================================
-def exportar_pdf(res: ResultadoPlantillado | None, ruta: str | Path, tramos=None) -> Path:
+def exportar_pdf(res: ResultadoPlantillado | None, ruta: str | Path, tramos=None, omitidos=None) -> Path:
     """`tramos` = [(nombre, resultado), …]: una memoria con todos los tramos de la red."""
     import matplotlib
     matplotlib.use("Agg", force=False)
@@ -340,12 +347,13 @@ def exportar_pdf(res: ResultadoPlantillado | None, ruta: str | Path, tramos=None
     ruta = Path(ruta)
     lista = tramos or [(None, res)]
     with PdfPages(ruta) as pdf:
-        if len(lista) > 1:   # portada de la red
+        if len(lista) > 1 or omitidos:   # portada de la red
             fig = plt.figure(figsize=(16.54, 11.69))
             r0 = lista[0][1]
             fig.text(0.05, 0.93, r0.proyecto.nombre, fontsize=20, fontweight="bold")
             fig.text(0.05, 0.89, f"Red de {len(lista)} tramos · memoria de plantillado y cálculo mecánico", fontsize=13)
-            red = _hojas_red(lista)["Red"].fillna("")
+            red = _hojas_red(lista, omitidos)["Red"].fillna("")
+            red["Estado"] = red["Estado"].astype(str).str.slice(0, 70)
             ax = fig.add_axes([0.05, 0.2, 0.9, 0.62]); ax.axis("off")
             t = ax.table(cellText=red.astype(str).values.tolist(), colLabels=list(red.columns), loc="upper left", cellLoc="center")
             t.auto_set_font_size(False); t.set_fontsize(9); t.scale(1, 1.6)
@@ -418,7 +426,7 @@ def _pdf_tramo(pdf, plt, res: ResultadoPlantillado, tramo: str | None = None) ->
 _CAPAS = {"TERRENO": 30, "DIST_SEGURIDAD": 1, "CONDUCTOR": 5, "CONDUCTOR_FRIO": 4,
           "POSTES": 7, "APOYOS": 1, "TEXTOS_APOYOS": 2, "ABSCISAS": 3, "FLECHAS": 6,
           "EJES": 7, "CUADRICULA": 8, "ROTULO": 7, "CIRCUITOS": 30, "TEXTOS_CIRCUITOS": 30,
-          "TORRES": 8, "CABLE_GUARDA": 3}
+          "TORRES": 8, "CABLE_GUARDA": 3, "FASES_SUPERIORES": 150}
 
 
 class _DXFR12:
@@ -487,7 +495,7 @@ class _DXFEzdxf:
         self.doc.saveas(ruta)
 
 
-def exportar_dxf(res: ResultadoPlantillado | None, ruta: str | Path, forzar_r12: bool = False, tramos=None) -> Path:
+def exportar_dxf(res: ResultadoPlantillado | None, ruta: str | Path, forzar_r12: bool = False, tramos=None, omitidos=None) -> Path:
     """`tramos` = [(nombre, resultado), …]: los perfiles de la red uno debajo del otro."""
     ruta = Path(ruta)
     try:
@@ -499,6 +507,10 @@ def exportar_dxf(res: ResultadoPlantillado | None, ruta: str | Path, forzar_r12:
     tope = None
     for nombre, r in (tramos or [(None, res)]):
         tope = _dxf_tramo(d, r, tope, nombre)
+    if omitidos:   # tramos sin calcular: nota debajo de los perfiles
+        h = (tramos or [(None, res)])[0][1].proyecto.salida.altura_texto_dxf
+        for k, (nombre, motivo) in enumerate(omitidos):
+            d.texto(f"TRAMO NO INCLUIDO: {nombre} - {motivo}", (0.0, tope - (2 + 2 * k) * h), h, "ROTULO", centrado=False)
     d.guardar(ruta)
     return ruta
 
@@ -579,6 +591,10 @@ def _dxf_tramo(d, res: ResultadoPlantillado, tope: float | None, tramo: str | No
         for cg in res.at["res_guarda"].catenarias:
             x, y = cg.muestrear(s.puntos_por_vano)
             d.polilinea([P(a, b) for a, b in zip(x, y)], "CABLE_GUARDA")
+        for rf in res.at.get("res_fases", [])[1:]:                   # fases medias y superior
+            for cf_ in rf.catenarias:
+                x, y = cf_.muestrear(s.puntos_por_vano)
+                d.polilinea([P(a, b) for a, b in zip(x, y)], "FASES_SUPERIORES")
 
     # circuitos adicionales (capa CIRCUITOS)
     for c in getattr(res, "circuitos", None) or []:
