@@ -404,3 +404,12 @@ tr.row-actual td { background: var(--soft-teal); }
 .infra-detalle { position: relative; border-top: 1px solid var(--border, #e3e9ee); padding: 8px 10px; max-height: 40%; overflow: auto; background: var(--soft, #f7fafc); }
 .infra-detalle[hidden] { display: none; }
 .infra-detalle > .infra-acc { position: absolute; top: 4px; right: 4px; }
+
+/* ---- tipo de proyecto: media / alta tensión */
+.badge.tipo-linea { margin-left: 8px; vertical-align: middle; font-size: 11px; letter-spacing: .02em; }
+.badge.tipo-linea.mt { background: #e8f1f8; color: #1f5a8a; }
+.badge.tipo-linea.at { background: #fdeee4; color: #b4501f; }
+h1 .badge.tipo-linea { font-size: 13px; }
+.sel-torre { min-width: 132px; }
+.grid-edit select[data-k=pata] { min-width: 76px; }
+.at-card .form-grid .field-help { min-height: 0; }

@@ -52,6 +52,7 @@ function rangoY(perfil, inicio, fin) {
   perfil.vanos.slice(inicio, fin).forEach((v) => { ys.push(...v.y); if (perfil.modo === 'cambio_estado') ys.push(...v.yf); });
   vanosCircuitos(perfil, inicio, fin).forEach(({ v }) => ys.push(...v.y));
   ap.forEach((a) => { ys.push(a.ya); if (ter) ys.push(a.yt); });
+  if (perfil.at?.torres) for (let i = inicio; i <= Math.min(fin, perfil.at.torres.length - 1); i++) { const t = perfil.at.torres[i]; ys.push(t.base + t.H + 1); }
   if (ter) {
     ys.push(interp(ter.x, ter.y, x0) + perfil.dmin, interp(ter.x, ter.y, x1));
     ter.x.forEach((x, i) => { if (x > x0 && x < x1) ys.push(ter.y[i], ter.y[i] + perfil.dmin); });
@@ -131,6 +132,9 @@ export function dibujarPerfil(contenedor, perfil, inicio, fin, opciones = {}) {
   const vc = vanosCircuitos(perfil, inicio, inicio + vanos.length);
   vc.forEach(({ v }) => v.x.forEach((x, j) => { if (dentro(x)) ys.push(v.y[j]); }));
   apVis.forEach((a) => { ys.push(a.ya); if (ter) ys.push(a.yt); });
+  // alta tensión: torres completas y cable de guarda
+  const atT = perfil.at?.torres, atG = perfil.at?.guarda;
+  if (atT) apVis.forEach((a) => { const t = atT[perfil.apoyos.indexOf(a)]; if (t) ys.push(t.base + t.H + 1); });
   if (!ter) ap.forEach((a) => ys.push(a.yt ?? a.ya));
   ty.forEach((y) => { ys.push(y); ys.push(y + perfil.dmin); });
   let yMin = Math.min(...ys), yMax = Math.max(...ys);
@@ -195,6 +199,20 @@ export function dibujarPerfil(contenedor, perfil, inicio, fin, opciones = {}) {
       p.push(`<path d="M${cx - 6},${cy - 6}L${cx + 6},${cy + 6}M${cx - 6},${cy + 6}L${cx + 6},${cy - 6}" stroke="${C.dmin}" stroke-width="2.6"/>`);
     }
   });
+  // alta tensión: silueta de cada torre (cotas de fases y guarda) y cable de guarda
+  if (atT) {
+    apVis.forEach((a) => {
+      const t = atT[perfil.apoyos.indexOf(a)]; if (!t) return;
+      const cx = sx(a.x), yb = sy(t.base), yt = sy(t.base + t.H), w = 3.5;
+      p.push(`<g class="torre-at" stroke="#5b6b7a" fill="none"><path d="M${cx - w * 1.6},${yb}L${cx},${yt}L${cx + w * 1.6},${yb}" stroke-width="1.3" opacity=".8"/>`);
+      t.fases.forEach((hf) => { const y = sy(t.base + hf); p.push(`<line x1="${cx - 7}" x2="${cx + 7}" y1="${y}" y2="${y}" stroke-width="1.4"/>`); });
+      p.push(`<circle cx="${cx}" cy="${sy(t.base + t.guarda)}" r="2.6" fill="#2e7d32" stroke="none"/><title>${esc(t.codigo)} · H ${t.H} m${t.pata ? ` (pata ${t.pata} m)` : ''}</title></g>`);
+    });
+  }
+  if (atG) vanos.forEach((v, k) => {
+    const g = atG[inicio + k]; if (!g) return;
+    p.push(`<polyline points="${pts(g.x, g.y)}" fill="none" stroke="#2e7d32" stroke-width="1.4" stroke-dasharray="6 4"><title>Cable de guarda</title></polyline>`);
+  });
   // circuitos adicionales en la misma estructura
   vc.forEach(({ v, n, c }) => {
     const col = COLORES_CIRCUITOS[n % COLORES_CIRCUITOS.length];
@@ -226,7 +244,8 @@ export function dibujarPerfil(contenedor, perfil, inicio, fin, opciones = {}) {
     if (rotular.has(k)) {
       const anc = cx > xDer - 24 ? 'end' : (cx < M.l + 24 ? 'start' : 'middle');
       const dx = anc === 'end' ? 6 : anc === 'start' ? -6 : 0;
-      p.push(`<text x="${cx + dx}" y="${cy - 10}" text-anchor="${anc}" font-size="${fs}" font-weight="700" fill="${C.texto}">${esc(a.nombre)}</text>`);
+      const tAT = atT?.[i];
+      p.push(`<text x="${cx + dx}" y="${tAT ? sy(tAT.base + tAT.H) - 8 : cy - 10}" text-anchor="${anc}" font-size="${fs}" font-weight="700" fill="${C.texto}">${esc(a.nombre)}${tAT ? `<tspan font-weight="500" fill="${C.muted}" font-size="${fs - 1.5}"> ${esc(tAT.codigo)}</tspan>` : ''}</text>`);
       if (movil) {
         p.push(`<text transform="translate(${cx},${H - M.b + 10}) rotate(40)" font-size="${fs - 1.5}" fill="${C.muted}">${abscisaK(a.abscisa)}</text>`);
       } else {

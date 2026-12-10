@@ -165,7 +165,13 @@ def info() -> dict:
         "conductores": {k: asdict(c) for k, c in BIBLIOTECA_CONDUCTORES.items()},
         "postes": CATALOGO_POSTES,
         "cables_templete": CABLES_TEMPLETE,
+        "at": _info_at(),
     }
+
+
+def _info_at():
+    from . import alta_tension
+    return alta_tension.info()
 
 
 def importar_excel(contenido: bytes) -> dict:
@@ -212,6 +218,11 @@ def _advertir_geometria(datos, res) -> None:
 
 def _resolver(payload: dict):
     proyecto = Proyecto.desde_dict(payload.get("proyecto"))
+    if proyecto.tipo_linea == "AT":     # alta tensión: torres 115/230 kV (módulo independiente)
+        from . import alta_tension
+        datos, res = alta_tension.resolver(payload, proyecto)
+        _advertir_geometria(datos, res)
+        return res.proyecto, datos, res
     datos = _datos_payload(payload, proyecto)
     res = calcular_plantillado(datos, proyecto)
     _advertir_geometria(datos, res)
@@ -274,6 +285,10 @@ def calcular(payload: dict) -> dict:
                           "conductor": c.circuito.conductor.nombre, "i0": c.i0, "i1": c.i1,
                           "vanos": vs, "ya": [_limpio(v) for v in ya], "vanos_tabla": _registros(c.res.vanos)})
     extra = {}
+    if getattr(res, "at", None):
+        from .alta_tension import geometria_perfil
+        extra["at"] = {"torres": _registros(res.at["tabla_torres"]), "cargas": _registros(res.at["cargas"]),
+                       "guarda": _registros(res.at["guarda"]), "hip_cargas": res.at["hip_cargas"]}
     if res.tabla_circuitos is not None:
         extra["circuitos"] = _registros(res.tabla_circuitos)
     if res.separaciones is not None:
@@ -294,7 +309,8 @@ def calcular(payload: dict) -> dict:
                    "y_es_terreno": datos.y_es_terreno, "modo": proyecto.modo_flecha,
                    "vanos_por_pagina": proyecto.salida.vanos_por_pagina,
                    "circuito_principal": proyecto.criterios.nombre_circuito_principal or "Circuito 1",
-                   "circuitos": circuitos},
+                   "circuitos": circuitos,
+                   **({"at": geometria_perfil(res, n)} if getattr(res, "at", None) else {})},
     }
 
 
@@ -430,6 +446,12 @@ def rpc(nombre: str, datos: dict) -> dict:
             from .carga_estructuras import plantilla_xlsx
             return {"ok": True, "contenido": base64.b64encode(plantilla_xlsx()).decode(),
                     "nombre": "PLANTILLA_ESTRUCTURAS.xlsx"}
+        if nombre == "at_optimizar":
+            from . import alta_tension
+            try:
+                return alta_tension.optimizar_alturas(d)
+            except ErrorCalculo as e:
+                return {"ok": False, "errores": [str(e)]}
         if nombre == "perfil_muestras":
             pts = [(float(p["lat"]), float(p["lon"])) for p in d.get("puntos", [])]
             return {"ok": True, **geo.muestras_perfil(pts, float(d.get("paso_m") or 10), int(d.get("max_muestras") or 2000))}

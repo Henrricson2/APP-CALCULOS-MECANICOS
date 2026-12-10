@@ -53,6 +53,15 @@ def _vanos_circuitos(res, i: int, j: int):
 _ESCALAS = [100, 125, 200, 250, 500, 750, 1000, 1250, 1500, 2000, 2500, 5000, 7500, 10000, 20000, 25000, 50000]
 
 
+def _torres_at(res) -> list[dict]:
+    if not getattr(res, "at", None):
+        return []
+    from .alta_tension import geometria_perfil
+    if "_geo" not in res.at:
+        res.at["_geo"] = geometria_perfil(res, 60)
+    return res.at["_geo"]["torres"]
+
+
 def _rango_y(res: ResultadoPlantillado, i: int, j: int) -> tuple[float, float]:
     """Cotas mínima y máxima a dibujar para los vanos [i, j)."""
     ys = []
@@ -60,6 +69,8 @@ def _rango_y(res: ResultadoPlantillado, i: int, j: int) -> tuple[float, float]:
         ys += [float(c.y1), float(c.y2), float(c.y(c.x_flecha_maxima)), float(cf.y(cf.x_flecha_maxima))]
     for _, _, _, c in _vanos_circuitos(res, i, j):
         ys += [float(c.y1), float(c.y2), float(c.y(c.x_flecha_maxima))]
+    for t in _torres_at(res)[i:j + 1]:
+        ys.append(t["base"] + t["H"] + 1)
     ap = res.apoyos
     ys += list(ap["Cota Y (m)"].iloc[i:j + 1]) + list(ap["Cota amarre (m)"].iloc[i:j + 1])
     if res.datos.terreno is not None or res.datos.y_es_terreno:
@@ -138,6 +149,19 @@ def dibujar_perfil(ax, res: ResultadoPlantillado, inicio: int, fin: int, escala=
                     fontsize=7, color="#1f5aa6")
         if fila.get("Cumple distancia") == "NO":
             ax.plot(fila["X dist. mín."], c.y(fila["X dist. mín."]), "x", color="red", ms=10, mew=2)
+
+    # alta tensión: torres (cotas de fases y guarda) y cable de guarda
+    if getattr(res, "at", None):
+        ts = _torres_at(res)
+        for t in ts[inicio:fin + 1]:
+            ax.plot([t["x"] - 2, t["x"], t["x"] + 2], [t["base"], t["base"] + t["H"], t["base"]], color="#5b6b7a", lw=0.9)
+            for hf in t["fases"]:
+                ax.plot([t["x"] - 4, t["x"] + 4], [t["base"] + hf] * 2, color="#5b6b7a", lw=1.0)
+            ax.annotate(t["codigo"], (t["x"], t["base"] + t["H"]), xytext=(0, 4), textcoords="offset points",
+                        ha="center", fontsize=6.5, color="#5b6b7a")
+        for k, cg in enumerate(res.at["res_guarda"].catenarias[inicio:fin]):
+            x, y = cg.muestrear(npts)
+            ax.plot(x, y, color="#2e7d32", lw=1.1, ls="--", label="Cable de guarda" if k == 0 else None)
 
     vistos = set()
     for n, cr, k, c in _vanos_circuitos(res, inicio, fin):
@@ -230,6 +254,10 @@ def exportar_excel(res: ResultadoPlantillado, ruta: str | Path) -> Path:
     }
     if getattr(res, "postes", None) is not None:
         hojas["Postes y templetes"] = res.postes
+    if getattr(res, "at", None):
+        hojas["Torres"] = res.at["tabla_torres"]
+        hojas["Árbol de cargas"] = res.at["cargas"]
+        hojas["Cable de guarda"] = res.at["guarda"]
     if getattr(res, "tabla_circuitos", None) is not None:
         hojas["Circuitos"] = res.tabla_circuitos
         if res.separaciones is not None:
@@ -348,7 +376,8 @@ def exportar_pdf(res: ResultadoPlantillado, ruta: str | Path) -> Path:
 # ===========================================================================
 _CAPAS = {"TERRENO": 30, "DIST_SEGURIDAD": 1, "CONDUCTOR": 5, "CONDUCTOR_FRIO": 4,
           "POSTES": 7, "APOYOS": 1, "TEXTOS_APOYOS": 2, "ABSCISAS": 3, "FLECHAS": 6,
-          "EJES": 7, "CUADRICULA": 8, "ROTULO": 7, "CIRCUITOS": 30, "TEXTOS_CIRCUITOS": 30}
+          "EJES": 7, "CUADRICULA": 8, "ROTULO": 7, "CIRCUITOS": 30, "TEXTOS_CIRCUITOS": 30,
+          "TORRES": 8, "CABLE_GUARDA": 3}
 
 
 class _DXFR12:
@@ -445,6 +474,7 @@ def exportar_dxf(res: ResultadoPlantillado, ruta: str | Path, forzar_r12: bool =
         ys_dib.append(float(c.y(c.x_flecha_maxima)))
     for c in getattr(res, "circuitos", None) or []:
         ys_dib += [float(cc.y(cc.x_flecha_maxima)) for cc in c.res.catenarias]
+    ys_dib += [t["base"] + t["H"] + 2 for t in _torres_at(res)]
     if res.datos.terreno is not None:
         ys_dib += [float(v) for v in res.datos.terreno["cota"]]
     y_lo = math.floor((min(ys_dib) - 2) / paso) * paso
@@ -484,6 +514,17 @@ def exportar_dxf(res: ResultadoPlantillado, ruta: str | Path, forzar_r12: bool =
         d.linea(P(xm, c.cuerda(xm)), P(xm, c.y(xm)), "FLECHAS")
         d.texto(f"a={c.vano:.2f} f={c.flecha:.2f}", P((c.x1 + c.x2) / 2, c.y(xm) - 2.5 * h / ev),
                 h * 0.7, "FLECHAS")
+
+    # alta tensión: torres y cable de guarda
+    if getattr(res, "at", None):
+        for t in _torres_at(res):
+            d.polilinea([P(t["x"] - 2, t["base"]), P(t["x"], t["base"] + t["H"]), P(t["x"] + 2, t["base"])], "TORRES")
+            for hf in t["fases"]:
+                d.linea(P(t["x"] - 4, t["base"] + hf), P(t["x"] + 4, t["base"] + hf), "TORRES")
+            d.texto(t["codigo"], P(t["x"], t["base"] + t["H"] + 1.5 * h / ev), h * 0.8, "TORRES")
+        for cg in res.at["res_guarda"].catenarias:
+            x, y = cg.muestrear(s.puntos_por_vano)
+            d.polilinea([P(a, b) for a, b in zip(x, y)], "CABLE_GUARDA")
 
     # circuitos adicionales (capa CIRCUITOS)
     for c in getattr(res, "circuitos", None) or []:

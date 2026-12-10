@@ -1,11 +1,12 @@
 // App Cálculos Mecánicos MT — interfaz PWA (PC, web y celular).
 import { detectarMotor } from './motor.js?v=21';
-import { dibujarPerfil, paginas, paginasEscala, perfilInteractivo, abscisaK, COLORES_CIRCUITOS } from './perfil.js?v=15';
-import { instalarGeo } from './geo-ui.js?v=31';
+import { dibujarPerfil, paginas, paginasEscala, perfilInteractivo, abscisaK, COLORES_CIRCUITOS } from './perfil.js?v=16';
+import { instalarGeo } from './geo-ui.js?v=32';
 import { generarKML3D } from './earth3d.js?v=3';
 import { generarDXF, generarBibliotecaDXF } from './cad.js?v=3';
 import { visorProyecto } from './visor3d.js?v=2';
 import { cargarCatalogo } from './estructuras-eh.js?v=6';
+import { esAT, nivelAT, aplicarAT, aplicarMT, etiquetaTipo, tarjetasParametrosAT, enlazarParametrosAT, tarjetasResumenAT, tabsAT, tablaAT } from './at-ui.js?v=1';
 import { cargarClima, buscarMunicipio, propuesta, aplicarClima, editadas, menosExigente, renombrar, NORMA, MODOS, DELTA_CONDUCTOR } from './clima.js?v=1';
 // celulares y tabletas con navegador antiguo
 if (!Array.prototype.at) Object.defineProperty(Array.prototype, 'at', { value(n) { n = Math.trunc(n) || 0; if (n < 0) n += this.length; return this[n]; }, configurable: true, writable: true });
@@ -129,6 +130,33 @@ function pintarMotor() {
 }
 
 // ------------------------------------------------------------- acciones
+// Alta tensión: sube patas y cuerpos de torre donde falta distancia al terreno (motor: at_optimizar)
+async function ajustarAlturasAT() {
+  if (!esAT(S)) return;
+  try {
+    await asegurarMotor();
+    cargando('Buscando las alturas de torre que cumplen la distancia al terreno…');
+    const r = await S.motor.rpc('at_optimizar', payload());
+    cargando('');
+    if (!r.ok) return modal('No se pudo ajustar', `<ul class="adv-list">${(r.errores || []).map((e) => `<li class="err">✖ ${h(e)}</li>`).join('')}</ul>`);
+    const cambios = r.apoyos.map((x, i) => ({ i, x, a: S.apoyos[i] })).filter(({ x, a, i }) => x.torre !== (a.torre || torreAuto(i)) || Math.abs((+a.pata || 0) - x.pata) > 0.01);
+    if (!cambios.length) return toast(r.pendientes ? `No hay torres más altas que resuelvan los ${r.pendientes} vano(s) pendientes: reubique estructuras o agregue una intermedia.` : 'Todas las torres ya cumplen la distancia al terreno.', r.pendientes ? 'warn' : 'success');
+    const lista = cambios.slice(0, 40).map(({ i, x, a }) => `<tr><td>${h(a.nombre)}</td><td>${h(a.torre || `auto (${torreAuto(i) || '—'})`)}${+a.pata ? ` +${a.pata} m` : ''}</td><td><b>${h(x.torre)}${x.pata ? ` +${x.pata} m` : ''}</b></td></tr>`).join('');
+    const m = modal('Ajustar alturas de torres', `<p>${cambios.length} estructura(s) cambian de altura${r.pendientes ? `; <b>${r.pendientes} vano(s)</b> siguen sin cumplir con la torre más alta de su familia (reubique o agregue una estructura)` : ' y todos los vanos quedan cumpliendo la distancia al terreno'}.</p><div class="table-wrap" style="max-height:300px"><table><thead><tr><th>Estructura</th><th>Antes</th><th>Después</th></tr></thead><tbody>${lista}</tbody></table></div><p class="small muted">Las torres quedan fijadas (ya no «Auto»). Ctrl+Z en Estructuras y mapa deshace el cambio.</p>`,
+      '<button class="btn" data-x>Cancelar</button><button class="btn btn-primary" data-ok>Aplicar y recalcular</button>');
+    $('[data-x]', m.root).onclick = m.cerrar;
+    $('[data-ok]', m.root).onclick = async () => {
+      m.cerrar();
+      GEO.cambiar(() => r.apoyos.forEach((x, i) => { S.apoyos[i].torre = x.torre; S.apoyos[i].pata = x.pata; }), 'ajustar alturas');
+      await calcular();
+    };
+  } catch (e) { cargando(''); toast(e.message, 'error'); }
+}
+function torreAuto(i) {
+  const t = S.resultado?.at?.torres; if (!t) return null;
+  return t.filas[i]?.[t.columnas.indexOf('Torre')] ?? null;
+}
+
 async function calcular({ irA } = {}) {
   if (S.apoyos.length < 2) { toast('Ingrese o importe al menos 2 apoyos.', 'warn'); ir('datos'); return; }
   const btn = $('#btn-calcular'); btn.classList.add('loading');
@@ -318,6 +346,10 @@ function ir(vista, forzar = false) {
 }
 function actualizarCabecera() {
   $('#bc-proyecto').textContent = S.proyecto?.nombre || 'Proyecto';
+  let chip = $('#bc-tipo');
+  if (!chip) { chip = document.createElement('span'); chip.id = 'bc-tipo'; $('#bc-proyecto').after(chip); }
+  chip.className = `badge tipo-linea ${esAT(S) ? 'at' : 'mt'}`; chip.textContent = S.proyecto ? (esAT(S) ? `AT ${nivelAT(S)} kV` : 'MT') : '';
+  chip.title = S.proyecto ? `Proyecto de ${etiquetaTipo(S).toLowerCase()}` : '';
   const n = S.resultado?.advertencias?.length || 0;
   const badge = $('#nav-adv'); badge.hidden = !n; badge.textContent = n;
   $('#btn-calcular').innerHTML = S.desactualizado ? '↻ Recalcular' : '▶ Calcular';
@@ -369,6 +401,7 @@ const ACCIONES = {
   'ir-perfil': () => ir('perfil'),
   'ir-adv': () => ir('advertencias'),
   'ir-param': () => ir('parametros'),
+  'at-ajustar': () => ajustarAlturasAT(),
   plantilla: async () => { try { cargando('Generando plantilla…'); await asegurarMotor(); const { blob, nombre } = await S.motor.plantilla(); cargando(''); descargar(blob, nombre); } catch (e) { cargando(''); toast(e.message, 'error'); } },
   'guardar-proyecto': guardarProyecto,
   kml3d: () => exportar3D(),
@@ -541,16 +574,17 @@ const VISTAS = {
     const nNo = s['Vanos que no cumplen distancia'], nAr = s['Apoyos con arrancamiento'];
     const claveTotal = Object.keys(s).find((k) => k.startsWith('Conductor total'));
     return `${avisoDesactualizado()}<div class="page-head"><div><h1>${h(S.proyecto.nombre)}</h1><p>${h(s['Conductor'])} · modo <b>${h(s['Modo de flecha'])}</b> · ${s['Secciones de tendido']} sección(es) de tendido</p></div>
-      <div class="actions"><button class="btn" data-act="ir-perfil">⌒ Ver perfil</button><button class="btn btn-navy" data-act="xlsx">⇩ Excel</button><button class="btn btn-navy" data-act="pdf">⇩ PDF</button><button class="btn btn-navy" data-act="dxf">⇩ DXF</button></div></div>
+      <div class="actions">${r.at ? '<button class="btn btn-primary" data-act="at-ajustar" title="Sube patas y cuerpos de torre donde no se cumple la distancia al terreno">⇧ Ajustar alturas de torres</button>' : ''}<button class="btn" data-act="ir-perfil">⌒ Ver perfil</button><button class="btn btn-navy" data-act="xlsx">⇩ Excel</button><button class="btn btn-navy" data-act="pdf">⇩ PDF</button><button class="btn btn-navy" data-act="dxf">⇩ DXF</button></div></div>
     <div class="grid grid-4">
       <div class="card stat"><span class="stat-label">Apoyos / vanos</span><span class="stat-value">${s['Número de apoyos']} / ${s['Número de vanos']}</span><span class="stat-note">${s['Secciones de tendido']} secciones de tendido</span></div>
       <div class="card stat"><span class="stat-label">Longitud horizontal</span><span class="stat-value">${nf(s['Longitud horizontal (m)'], 1)}<small>m</small></span><span class="stat-note">Conductor por fase: ${nf(s['Longitud de conductor por fase (m)'], 1)} m</span></div>
       <div class="card stat"><span class="stat-label">${h(claveTotal || 'Conductor total')}</span><span class="stat-value">${nf(s[claveTotal], 0)}<small>m</small></span><span class="stat-note">Cantidad para compra</span></div>
       <div class="card stat"><span class="stat-label">Flecha máxima</span><span class="stat-value">${nf(s['Flecha máxima (m)'], 2)}<small>m</small></span><span class="stat-note">Hipótesis ${h(S.proyecto.hipotesis_plantillado)}</span></div>
       <div class="card stat ${nNo ? 'alert' : 'good'}"><span class="stat-label">Vanos sin distancia mínima</span><span class="stat-value">${nNo}</span><span class="stat-note ${nNo ? 'note-warn' : 'note-good'}">${nNo ? 'Requieren ajuste de apoyos' : (r.perfil.terreno ? 'Todos cumplen' : 'Sin terreno: no verificado')}</span></div>
-      <div class="card stat ${nAr ? 'alert' : 'good'}"><span class="stat-label">Apoyos con arrancamiento</span><span class="stat-value">${nAr}</span><span class="stat-note ${nAr ? 'note-warn' : 'note-good'}">${nAr ? 'Gravivano negativo en frío' : 'Ninguno'}</span></div>
+      <div class="card stat ${nAr ? 'alert' : 'good'}"><span class="stat-label">${r.at ? 'Torres de suspensión con arrancamiento' : 'Apoyos con arrancamiento'}</span><span class="stat-value">${nAr}</span><span class="stat-note ${nAr ? 'note-warn' : 'note-good'}">${nAr ? 'Gravivano negativo en frío' : 'Ninguno'}</span></div>
       ${s['Postes que requieren templete'] != null ? `<div class="card stat ${s['Postes que requieren templete'] || s['Templetes insuficientes'] ? 'alert' : 'good'}"><span class="stat-label">Postes y templetes</span><span class="stat-value">${s['Postes que requieren templete']} / ${s['Templetes insuficientes']}</span><span class="stat-note ${s['Postes que requieren templete'] || s['Templetes insuficientes'] ? 'note-warn' : 'note-good'}">requieren templete / templetes insuficientes · <a href="#resultados" data-tabres="postes">ver</a></span></div>` : ''}
       ${s['Circuitos'] ? (() => { const ns = s['Separaciones entre circuitos que no cumplen'] || 0, nt = s['Vanos sin distancia a terreno (otros circuitos)'] || 0; return `<div class="card stat ${ns || nt ? 'alert' : 'good'}"><span class="stat-label">Circuitos en las estructuras</span><span class="stat-value">${s['Circuitos']}</span><span class="stat-note ${ns || nt ? 'note-warn' : 'note-good'}">${ns} separación(es) sin cumplir · ${nt} vano(s) de otros circuitos sin distancia · <a href="#resultados" data-tabres="circuitos">ver</a></span></div>`; })() : ''}
+      ${r.at ? tarjetasResumenAT(r, { h, nf }) : ''}
       <div class="card stat"><span class="stat-label">Advertencias</span><span class="stat-value">${r.advertencias.length}</span><span class="stat-note"><a href="#advertencias">Ver detalle →</a></span></div>
       <div class="card stat"><span class="stat-label">Motor de cálculo</span><span class="stat-value" style="font-size:16px">${h(S.motor.etiqueta)}</span><span class="stat-note">Python v${h(S.motor.version || '')}</span></div>
     </div>
@@ -593,7 +627,8 @@ const VISTAS = {
       <td><input class="input" data-path="hipotesis.${k}.hielo_kgf_m" inputmode="decimal" value="${h(v.hielo_kgf_m)}"></td>
       <td><input class="input" data-path="hipotesis.${k}.limite_fraccion_rotura" data-escala="100" data-nulo="1" inputmode="decimal" placeholder="—" value="${v.limite_fraccion_rotura ? +(v.limite_fraccion_rotura * 100).toFixed(3) : ''}"></td></tr>`).join('');
     const opcCond = Object.keys(S.conductores).map((n) => `<option>${h(n)}</option>`).join('');
-    return `<div class="page-head"><div><h1>Parámetros del proyecto</h1><p>Valores por defecto según EH-RAA-004 (0/20/50 °C, viento 100 km/h, q = 0.0042·V², distancia a tierra 5.80 m). El ingeniero responsable debe confirmarlos.</p></div>
+    const AT = esAT(S);
+    return `<div class="page-head"><div><h1>Parámetros del proyecto <span class="badge tipo-linea ${AT ? 'at' : 'mt'}">${h(etiquetaTipo(S))}</span></h1><p>${AT ? 'Alta tensión con las familias de torres 115/230 kV: conductor, cable de guarda, hipótesis, distancias RETIE y límites de las familias (supuestos editables). El ingeniero responsable debe confirmarlos.' : 'Valores por defecto según EH-RAA-004 (0/20/50 °C, viento 100 km/h, q = 0.0042·V², distancia a tierra 5.80 m). El ingeniero responsable debe confirmarlos.'}</p></div>
       <div class="actions"><button class="btn" data-act="guardar-proyecto">⇩ Guardar proyecto</button><button class="btn" data-act="abrir-proyecto">⇪ Abrir proyecto</button><button class="btn" id="btn-restablecer">Restablecer</button></div></div>
     <div class="stack">
       <div class="card"><div class="section-head"><h2>Mapa satelital (Google Maps)</h2><span class="muted small">${S.motor.tipo === 'servidor' ? 'Se guarda en el servidor para todo el equipo' : 'Se guarda en este navegador'}</span></div>
@@ -601,9 +636,10 @@ const VISTAS = {
         <div class="field-group"><span class="field-label">&nbsp;</span><div class="actions"><button class="btn btn-soft" id="gm-guardar">Guardar clave</button><button class="btn" id="gm-ver">Mostrar</button></div></div></div></div>
       <div class="card"><div class="section-head"><h2>Proyecto</h2></div><div class="form-grid cols-3">
         <label class="field-group"><span class="field-label">Nombre del proyecto</span><input class="input" data-path="nombre" data-texto="1" value="${h(p.nombre)}"></label>
-        <label class="field-group"><span class="field-label">Modo de flecha</span><select class="select" data-path="modo_flecha" data-texto="1">
+        <label class="field-group"><span class="field-label">Tipo de proyecto</span><select class="select" id="tipo-linea"><option value="MT" ${AT ? '' : 'selected'}>Media tensión (postes, hasta 34,5 kV)</option><option value="AT115" ${AT && nivelAT(S) === '115' ? 'selected' : ''}>Alta tensión 115 kV (torres)</option><option value="AT230" ${AT && nivelAT(S) === '230' ? 'selected' : ''}>Alta tensión 230 kV (torres)</option></select><span class="field-help">Cada tipo calcula por su cuenta, con sus propios parámetros</span></label>
+        ${AT ? '' : `<label class="field-group"><span class="field-label">Modo de flecha</span><select class="select" data-path="modo_flecha" data-texto="1">
           <option value="cambio_estado" ${p.modo_flecha === 'cambio_estado' ? 'selected' : ''}>Cambio de estado (recomendado)</option>
-          <option value="excel" ${p.modo_flecha === 'excel' ? 'selected' : ''}>Flechas del Excel (modo original)</option></select></label>
+          <option value="excel" ${p.modo_flecha === 'excel' ? 'selected' : ''}>Flechas del Excel (modo original)</option></select></label>`}
         ${campo('salida.vanos_por_pagina', 'Vanos por página (perfil/PDF)', p.salida.vanos_por_pagina, '', 'numeric')}
       </div></div>
       <div class="card"><div class="section-head"><h2>Conductor</h2><select class="select" id="sel-conductor" style="max-width:280px"><option value="">Biblioteca de conductores…</option>${opcCond}</select></div>
@@ -616,11 +652,11 @@ const VISTAS = {
           ${campo('conductor.coef_dilatacion', 'Coef. dilatación α (1/°C)', c.coef_dilatacion)}
           ${campo('conductor.diametro_mm', 'Diámetro exterior (mm)', c.diametro_mm)}
         </div></div>
-      ${tarjetaCircuitos()}
+      ${AT ? tarjetasParametrosAT(S, { h, nf }) : tarjetaCircuitos()}
       ${tarjetaClima()}
       <div class="card"><div class="section-head"><h2>Hipótesis de cálculo</h2><span class="muted small">Límite vacío = solo verificación</span></div>
         <div class="table-wrap" style="max-height:none"><table><thead><tr><th>Hipótesis</th><th>T (°C)</th><th>Viento (km/h)</th><th>Hielo (kgf/m)</th><th>Límite (% rotura)</th></tr></thead><tbody>${hip}</tbody></table></div></div>
-      <div class="card"><div class="section-head"><h2>Criterios de diseño</h2></div><div class="form-grid cols-3">
+      ${AT ? '' : `<div class="card"><div class="section-head"><h2>Criterios de diseño</h2></div><div class="form-grid cols-3">
         ${campo('criterios.tension_kv', 'Tensión nominal (kV)', cr.tension_kv)}
         ${campo('criterios.distancia_minima_terreno_m', 'Distancia mínima a terreno (m)', cr.distancia_minima_terreno_m, 'RETIE / EH-RAA-004 §7.1.1')}
         <label class="field-group"><span class="field-label">Altura de amarre por defecto (m)</span><input class="input" data-path="criterios.altura_amarre_defecto_m" data-nulo="1" inputmode="decimal" placeholder="vacío = Y es el amarre" value="${h(cr.altura_amarre_defecto_m ?? '')}"><span class="field-help">Poste 12 m: altura libre 10.2 m</span></label>
@@ -642,12 +678,13 @@ const VISTAS = {
         ${campo('criterios.fs_templete', 'Factor de seguridad del templete', cr.fs_templete ?? 2.5)}
         ${campo('criterios.poste_diametro_medio_m', 'Diámetro medio del poste (m)', cr.poste_diametro_medio_m ?? 0.25, 'Para el viento sobre el poste')}
         ${campo('criterios.peso_herrajes_kgf', 'Peso de herrajes por estructura (kgf)', cr.peso_herrajes_kgf ?? 40)}
-      </div></div>
+      </div></div>`}
     </div>`;
   },
 
   vista3d() {
     if (!S.resultado) return sinResultado();
+    if (esAT(S)) return `<div class="page-head"><div><h1>Vista 3D</h1></div></div><div class="card empty"><div class="big">◆</div><h3>Por ahora solo para media tensión</h3><p>La vista 3D usa los bloques de las estructuras EH de media tensión. En alta tensión revise las torres en el <a href="#perfil">perfil</a> y en <a href="#resultados">Resultados → Torres</a>.</p></div>`;
     const ap = S.resultado.perfil?.apoyos || [];
     if (ap.some((a) => a.lat == null)) return `<div class="card empty"><div class="big">◆</div><h3>Faltan coordenadas</h3><p>La vista 3D necesita latitud y longitud de las estructuras (Estructuras y mapa).</p></div>`;
     const sinEst = S.apoyos.filter((a) => !a.estructura).length;
@@ -671,7 +708,7 @@ const VISTAS = {
     <div class="card"><div class="perfil-bar"><div class="perfil-nav"><button class="btn btn-small" id="pag-ant">◀</button><select class="select" id="pag-sel" style="width:auto">${opts}</select><button class="btn btn-small" id="pag-sig">▶</button></div>
       <div class="actions">${botonColocar()}<span class="muted small" id="pag-info"></span></div></div>${avisoColocar()}
       <div class="perfil-wrap" id="perfil-svg"></div>
-      <div class="perfil-legend"><span><i style="border-color:#1f6fb2"></i>${(r.perfil.circuitos || []).length ? `${h(r.perfil.circuito_principal || 'Circuito 1')} · ` : ''}Conductor caliente (${h(S.proyecto.hipotesis_plantillado)})</span>${r.perfil.modo === 'cambio_estado' ? `<span><i style="border-color:#7fb6df;border-top-style:dashed"></i>Conductor frío (${h(S.proyecto.hipotesis_arrancamiento)})</span>` : ''}${r.perfil.terreno ? `<span><i style="border-color:#a07c4a"></i>Terreno</span><span><i style="border-color:#c84c4c;border-top-style:dashed"></i>Distancia mínima ${nf(r.perfil.dmin)} m</span>` : ''}${leyCirc}<span>■ Retención · ● Suspensión</span></div></div>`;
+      <div class="perfil-legend"><span><i style="border-color:#1f6fb2"></i>${(r.perfil.circuitos || []).length ? `${h(r.perfil.circuito_principal || 'Circuito 1')} · ` : ''}Conductor caliente (${h(S.proyecto.hipotesis_plantillado)})</span>${r.perfil.modo === 'cambio_estado' ? `<span><i style="border-color:#7fb6df;border-top-style:dashed"></i>Conductor frío (${h(S.proyecto.hipotesis_arrancamiento)})</span>` : ''}${r.perfil.terreno ? `<span><i style="border-color:#a07c4a"></i>Terreno</span><span><i style="border-color:#c84c4c;border-top-style:dashed"></i>Distancia mínima ${nf(r.perfil.dmin)} m</span>` : ''}${leyCirc}${r.perfil.at ? '<span><i style="border-color:#2e7d32;border-top-style:dashed"></i>Cable de guarda</span><span><i style="border-color:#5b6b7a"></i>Torre (cotas de fases y guarda)</span>' : ''}<span>■ Retención · ● Suspensión</span></div></div>`;
   },
 
   resultados() {
@@ -681,11 +718,12 @@ const VISTAS = {
     const tabs = [['vanos', pc.length ? `Vanos ${r.perfil.circuito_principal || 'Circuito 1'}` : 'Vanos'], ...pc.map((c, n) => [`cv${n}`, `Vanos ${c.nombre}`]),
       ['apoyos', 'Apoyos'], ...(r.postes ? [['postes', 'Postes y templetes']] : []),
       ...(r.circuitos ? [['circuitos', 'Circuitos'], ...(r.separaciones ? [['separaciones', 'Separación entre circuitos']] : []), ...(r.cargas_circuitos ? [['cargas_circuitos', 'Cargas por circuito']] : [])] : []),
-      ['secciones', 'Secciones de tendido']];
-    const tabla = (k) => (/^cv\d+$/.test(k) ? pc[+k.slice(2)]?.vanos_tabla : r[k]);
+      ...tabsAT(r), ['secciones', 'Secciones de tendido']];
+    if (r.at) tabs[0][1] = 'Vanos (fase más baja)';
+    const tabla = (k) => (/^cv\d+$/.test(k) ? pc[+k.slice(2)]?.vanos_tabla : (tablaAT(r, k) || r[k]));
     if (!tabla(S.tabRes)) S.tabRes = 'vanos';
     const t = tabla(S.tabRes);
-    const alerta = (fila) => t.columnas.some((c, i) => (c === 'Cumple distancia' && fila[i] === 'NO') || (c === 'Cumple separación' && fila[i] === 'NO') || (c === 'Arrancamiento' && fila[i] === 'SÍ') || (c === 'Estado' && /REQUIERE|INSUFICIENTE/.test(fila[i] || '')));
+    const alerta = (fila) => t.columnas.some((c, i) => (c === 'Cumple distancia' && fila[i] === 'NO') || (c === 'Cumple separación' && fila[i] === 'NO') || (c === 'Arrancamiento' && fila[i] === 'SÍ') || (c === 'Estado' && /REQUIERE|INSUFICIENTE|NO cumple/.test(fila[i] || '')) || (c === 'Cumple' && fila[i] === 'NO'));
     const celda = (v) => typeof v === 'number' ? `<td class="num">${nf(v, 3)}</td>` : `<td>${h(v ?? '')}</td>`;
     return `${avisoDesactualizado()}<div class="page-head"><div><h1>Resultados</h1><p>Filas en rojo: no cumple distancia${pc.length ? ' o separación entre circuitos' : ''}, tiene arrancamiento, el poste requiere templete o el templete es insuficiente.</p></div><div class="actions"><button class="btn btn-navy" data-act="xlsx">⇩ Exportar Excel</button></div></div>
     <div class="tabs" role="tablist">${tabs.map(([k, n]) => `<button class="tab ${S.tabRes === k ? 'active' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>
@@ -826,14 +864,27 @@ const ENLACES = {
       const c = S.conductores[e.target.value]; if (!c) return;
       S.proyecto.conductor = clon(c); marcarCambio(); ir('parametros', true); toast(`Conductor ${c.nombre} cargado.`, 'success');
     };
-    enlazarCircuitos(vc);
+    if (esAT(S)) enlazarParametrosAT(vc, { S, $, $$, num, toast, marcarCambio, ir, clon, modal }); else enlazarCircuitos(vc);
+    const tl = $('#tipo-linea', vc);
+    if (tl) tl.onchange = () => {
+      const v = tl.value, aAT = v.startsWith('AT'), nivel = v.slice(2);
+      const m = modal(aAT ? `Convertir en alta tensión ${nivel} kV` : 'Convertir en media tensión', `<p>${aAT ? `El proyecto pasa a <b>alta tensión ${nivel} kV</b>: torres de las familias ${nivel} kV (asignadas solas por el ángulo; puede elegirlas en la tabla de estructuras), conductor ${h(S.infoAT?.niveles?.[nivel]?.defectos?.conductor || '')}, cable de guarda y distancias RETIE.` : 'El proyecto vuelve a <b>media tensión</b> con los criterios EH-RAA-004 (postes, templetes y circuitos).'} Las estructuras y su ubicación se conservan; el cálculo se rehace.</p>`,
+        '<button class="btn" data-x>Cancelar</button><button class="btn btn-primary" data-ok>Convertir</button>');
+      $('[data-x]', m.root).onclick = () => { m.cerrar(); ir('parametros', true); };
+      $('[data-ok]', m.root).onclick = () => { if (aAT) aplicarAT(S, clon, nivel); else aplicarMT(S, clon); m.cerrar(); marcarCambio(); ir('parametros', true); toast(`Proyecto de ${etiquetaTipo(S).toLowerCase()}.`, 'success'); };
+    };
     enlazarClima(vc);
     $('#gm-ver', vc).onclick = () => { const k = $('#gm-key', vc); k.type = k.type === 'password' ? 'text' : 'password'; };
     $('#gm-guardar', vc).onclick = async () => {
       S.config = { ...(S.config || {}), google_maps_key: $('#gm-key', vc).value.trim() };
       await S.motor.guardarConfig(S.config); toast('Clave guardada. Abra «Mapa / planta» para ver el satélite.', 'success');
     };
-    $('#btn-restablecer', vc).onclick = () => { const n = S.proyecto.nombre, circ = S.proyecto.circuitos || []; S.proyecto = clon(S.defaults); S.proyecto.nombre = n; S.proyecto.circuitos = circ; marcarCambio(); ir('parametros', true); toast('Parámetros restablecidos (EH-RAA-004).'); };
+    $('#btn-restablecer', vc).onclick = () => {
+      const n = S.proyecto.nombre, circ = S.proyecto.circuitos || [], at = esAT(S) ? { nivel: nivelAT(S), serie: S.proyecto.at.serie } : null;
+      S.proyecto = clon(S.defaults); S.proyecto.nombre = n;
+      if (at) aplicarAT(S, clon, at.nivel, at.serie); else S.proyecto.circuitos = circ;
+      marcarCambio(); ir('parametros', true); toast(at ? `Parámetros restablecidos (alta tensión ${at.nivel} kV).` : 'Parámetros restablecidos (EH-RAA-004).');
+    };
   },
   perfil(vc) {
     enlazarAcciones(vc); enlazarColocar(vc);
@@ -888,7 +939,8 @@ function filaTabla(tabla, i) {
 function tipApoyo(i) {
   const a = filaTabla(S.resultado.apoyos, i);
   const g = Object.keys(a).find((k) => k.startsWith('Gravivano'));
-  return `<strong>${h(a['Apoyo'])}</strong> · ${h(a['Tipo'])}<br>${abscisaK(a['Abscisa (m)'])}<br>Cota amarre: ${nf(a['Cota amarre (m)'])} m<br>Eolovano: ${nf(a['Eolovano (m)'], 1)} m<br>${h(g)}: ${nf(a[g], 1)} m${a['Arrancamiento'] === 'SÍ' ? '<br><b style="color:#ffb3b3">▲ Arrancamiento</b>' : ''}`;
+  const tor = S.resultado.at ? filaTabla(S.resultado.at.torres, i) : null;
+  return `<strong>${h(a['Apoyo'])}</strong> · ${h(a['Tipo'])}${tor ? ` · torre <b>${h(tor['Torre'])}</b>${tor['Pata (m)'] ? ` +${nf(tor['Pata (m)'], 1)} m` : ''} (${nf(tor['Altura total (m)'], 1)} m)` : ''}<br>${abscisaK(a['Abscisa (m)'])}<br>Cota amarre: ${nf(a['Cota amarre (m)'])} m<br>Eolovano: ${nf(a['Eolovano (m)'], 1)} m<br>${h(g)}: ${nf(a[g], 1)} m${a['Arrancamiento'] === 'SÍ' ? '<br><b style="color:#ffb3b3">▲ Arrancamiento</b>' : ''}`;
 }
 function tipVano(i) {
   const v = filaTabla(S.resultado.vanos, i);
@@ -952,7 +1004,7 @@ async function iniciar() {
   }
 
   const def = await (await fetch('defaults.json', { cache: 'no-cache' })).json();
-  S.defaults = def.proyecto_defecto; S.conductores = def.conductores; S.catPostes = def.postes || []; S.catCables = def.cables_templete || [];
+  S.defaults = def.proyecto_defecto; S.conductores = def.conductores; S.catPostes = def.postes || []; S.catCables = def.cables_templete || []; S.infoAT = def.at || null;
   S.clima = await cargarClima();
   const guardado = restaurar() || {};
   aplicarEstado(guardado);

@@ -56,6 +56,7 @@ class ResultadoPlantillado:
     separaciones: pd.DataFrame | None = None               # separación vertical entre circuitos
     tabla_circuitos: pd.DataFrame | None = None            # resumen por circuito
     cargas_circuitos: pd.DataFrame | None = None           # aporte de cada circuito a cada poste
+    at: dict | None = None                                 # alta tensión: torres, cargas y cable de guarda
 
     def terreno(self, x):
         return _funcion_terreno(self.datos)(x)

@@ -75,6 +75,41 @@ BIBLIOTECA_CONDUCTORES: dict[str, Conductor] = {
     "336.4 ACSR LINNET 26/7": Conductor(
         nombre="336.4 ACSR LINNET", seccion_mm2=198.20, carga_rotura_kgf=6396.0,
         peso_kgf_m=0.6890, modulo_elasticidad=7700.0, coef_dilatacion=1.89e-5, diametro_mm=18.31),
+    # --- alta tensión (115 / 230 kV); valores típicos de catálogo ASTM B232, confírmelos con el fabricante
+    "397.5 ACSR IBIS 26/7": Conductor(
+        nombre="397.5 ACSR IBIS", seccion_mm2=234.20, carga_rotura_kgf=7394.0,
+        peso_kgf_m=0.8128, modulo_elasticidad=7700.0, coef_dilatacion=1.89e-5, diametro_mm=19.88),
+    "477 ACSR HAWK 26/7": Conductor(
+        nombre="477 ACSR HAWK", seccion_mm2=280.80, carga_rotura_kgf=8820.0,
+        peso_kgf_m=0.9750, modulo_elasticidad=7700.0, coef_dilatacion=1.89e-5, diametro_mm=21.79),
+    "636 ACSR GROSBEAK 26/7": Conductor(
+        nombre="636 ACSR GROSBEAK", seccion_mm2=374.80, carga_rotura_kgf=11431.0,
+        peso_kgf_m=1.3010, modulo_elasticidad=7700.0, coef_dilatacion=1.89e-5, diametro_mm=25.15),
+    "795 ACSR DRAKE 26/7": Conductor(
+        nombre="795 ACSR DRAKE", seccion_mm2=468.50, carga_rotura_kgf=14175.0,
+        peso_kgf_m=1.6280, modulo_elasticidad=7700.0, coef_dilatacion=1.89e-5, diametro_mm=28.14),
+    "954 ACSR RAIL 45/7": Conductor(
+        nombre="954 ACSR RAIL", seccion_mm2=516.80, carga_rotura_kgf=11794.0,
+        peso_kgf_m=1.6000, modulo_elasticidad=6800.0, coef_dilatacion=2.09e-5, diametro_mm=29.59),
+    "1113 ACSR BLUEJAY 45/7": Conductor(
+        nombre="1113 ACSR BLUEJAY", seccion_mm2=603.00, carga_rotura_kgf=13610.0,
+        peso_kgf_m=1.8680, modulo_elasticidad=6800.0, coef_dilatacion=2.09e-5, diametro_mm=31.98),
+}
+
+# Cables de guarda (alta tensión). Valores típicos: confírmelos con la ficha del fabricante.
+BIBLIOTECA_GUARDAS: dict[str, Conductor] = {
+    'EHS 3/8" (acero galvanizado, 7 hilos)': Conductor(
+        nombre='EHS 3/8"', seccion_mm2=51.08, carga_rotura_kgf=6985.0, peso_kgf_m=0.4060,
+        modulo_elasticidad=18600.0, coef_dilatacion=1.15e-5, diametro_mm=9.52),
+    'EHS 5/16" (acero galvanizado, 7 hilos)': Conductor(
+        nombre='EHS 5/16"', seccion_mm2=37.60, carga_rotura_kgf=5080.0, peso_kgf_m=0.3050,
+        modulo_elasticidad=18600.0, coef_dilatacion=1.15e-5, diametro_mm=7.94),
+    "Alumoweld 7 N.º 8 (7#8 AW)": Conductor(
+        nombre="7#8 Alumoweld", seccion_mm2=58.56, carga_rotura_kgf=7226.0, peso_kgf_m=0.3900,
+        modulo_elasticidad=16500.0, coef_dilatacion=1.30e-5, diametro_mm=9.78),
+    "OPGW 48 fibras (típico)": Conductor(
+        nombre="OPGW 48F", seccion_mm2=110.0, carga_rotura_kgf=8200.0, peso_kgf_m=0.5800,
+        modulo_elasticidad=12800.0, coef_dilatacion=1.45e-5, diametro_mm=14.0),
 }
 
 
@@ -173,6 +208,38 @@ class Circuito:
 
 
 @dataclass
+class ConfigAT:
+    """Alta tensión (115 / 230 kV) con torres de celosía o postes de las familias del catálogo.
+
+    Cada estructura lleva una torre (código del catálogo, p. ej. «A3», «2C2», «PT») y una pata de
+    extensión. La altura de amarre que gobierna la distancia al terreno es la de la FASE MÁS BAJA
+    (punto de la grapa: al final de la cadena en suspensión, en la cruceta en retención) más la pata.
+    """
+    nivel: str = "115"                       # «115» o «230» (catálogo de familias)
+    serie: str = "sencillo"                  # sencillo (A-D) · doble (2A-2D) · postes (PS/PA/PT)
+    variante_defecto: int = 3                # altura por defecto de las torres asignadas automáticamente
+    guarda: Conductor = field(default_factory=lambda: Conductor(**asdict(BIBLIOTECA_GUARDAS['EHS 3/8" (acero galvanizado, 7 hilos)'])))
+    guarda_factor_flecha: float = 0.90       # flecha del guarda a EDS = factor × flecha del conductor
+    peso_cadena_susp_kgf: float = 55.0       # cadena en I con herrajes (por fase)
+    peso_cadena_ret_kgf: float = 110.0       # cadena de retención (por fase y lado)
+    terreno: str = "vias"                    # categoría RETIE Tabla 3.10.2.a
+    altitud_m: float | None = None           # None = promedio de las cotas de la línea
+    margen_m: float = 0.0                    # margen adicional de diseño sobre la distancia RETIE
+    oscilacion_max_grados: float = 55.0      # oscilación admisible de la cadena con viento máximo (supuesto)
+    factor_rotura_susp: float = 0.50         # fracción del tiro en rotura de un conductor (suspensión)
+    factor_rotura_ret: float = 1.00          # en retención / terminal
+    limites: dict = field(default_factory=dict)   # ajustes por familia {fam: {ang_max, eolo_max, grav_max, grav_min}}
+
+    @classmethod
+    def desde_dict(cls, d: dict | None) -> "ConfigAT":
+        d = d or {}
+        base = asdict(cls())
+        g = Conductor(**{**base["guarda"], **(d.get("guarda") or {})})
+        datos = {k: d[k] for k in base if k in d and k != "guarda"}
+        return cls(**{**{k: v for k, v in base.items() if k != "guarda"}, **datos}, guarda=g)
+
+
+@dataclass
 class ConfigSalida:
     vanos_por_pagina: int = 5
     exageracion_vertical_dxf: float = 1.0         # 1.0 = escala 1:1 (como el original)
@@ -194,6 +261,9 @@ class Proyecto:
     hipotesis_plantillado: str = "FMAX"   # flecha usada para distancias a tierra
     hipotesis_arrancamiento: str = "FMIN" # gravivanos (tiro hacia arriba)
     circuitos: list[Circuito] = field(default_factory=list)   # circuitos adicionales
+    # «MT» media tensión (postes, ≤ 34,5 kV) · «AT» alta tensión (torres 115/230 kV): cálculos independientes
+    tipo_linea: str = "MT"
+    at: ConfigAT = field(default_factory=ConfigAT)
 
     # ----------------------------- persistencia --------------------------
     def a_dict(self) -> dict:
@@ -230,6 +300,8 @@ class Proyecto:
         p.hipotesis_plantillado = d.get("hipotesis_plantillado", p.hipotesis_plantillado)
         p.hipotesis_arrancamiento = d.get("hipotesis_arrancamiento", p.hipotesis_arrancamiento)
         p.circuitos = [Circuito.desde_dict(c) for c in (d.get("circuitos") or []) if isinstance(c, dict)]
+        p.tipo_linea = "AT" if d.get("tipo_linea") == "AT" else "MT"
+        p.at = ConfigAT.desde_dict(d.get("at"))
         return p
 
     def validar(self) -> list[str]:

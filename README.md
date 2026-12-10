@@ -29,6 +29,8 @@ Un solo motor Python (`calculos_mecanicos/`) para todas las plataformas:
 ## Etapa 1 (coordenadas, mapa y proyectos)
 
 - **Proyectos** guardados en el servidor (SQLite en `datos/app.db`) con versiones y bitácora; autoguardado.
+- **Alta tensión 115 / 230 kV** (independiente de media tensión): torres de las familias del catálogo con pata,
+  torre automática por ángulo, cable de guarda, distancias RETIE, árbol de cargas y verificación de torres.
 - **Capas KMZ/KML de infraestructura existente** (solo referencia en el mapa): panel tipo Google Earth para
   encender y apagar archivos, carpetas y elementos; no se convierten en estructuras ni sacan perfil.
 - **Asistente de importación** de Excel, CSV, KML y KMZ: mapeo de columnas, sistema de coordenadas

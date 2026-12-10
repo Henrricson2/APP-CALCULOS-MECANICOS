@@ -674,3 +674,101 @@ def test_almacen_capas_por_proyecto(tmp_path):
     assert "capas" not in a.obtener(p1)["datos"]
     assert not a.borrar_capa(p2, cid)            # otro proyecto no la puede borrar
     assert a.borrar_capa(p1, cid) and a.capas(p1) == []
+
+
+# ------------------------------------------------------------- alta tensión (115 / 230 kV)
+def _linea_at(nivel="115", serie="sencillo", **at):
+    import math
+    from calculos_mecanicos import motor
+    lat, lon, rumbo, ap = 2.0, -75.9, 0.0, []
+    for i in range(8):
+        if i == 4:
+            rumbo = 25.0
+        if i:
+            lat += 380 / 111320 * math.cos(math.radians(rumbo))
+            lon += 380 / 111320 * math.sin(math.radians(rumbo))
+        ap.append({"nombre": f"T{i+1}", "lat": lat, "lon": lon, "z": 800 + 20 * math.sin(i)})
+    pr = {"tipo_linea": "AT", "at": {"nivel": nivel, "serie": serie, **at}}
+    return motor, pr, ap
+
+
+def test_catalogo_at_desde_los_dxf():
+    from calculos_mecanicos import alta_tension as AT
+    c115, c230 = AT.catalogo("115"), AT.catalogo("230")
+    # A1 115 kV: H 25 m, fases a 12,9 / 14,9 / 16,9 m (planos EH-012), guarda en la punta
+    assert c115["A1"]["H"] == 25.0 and AT.fase_baja(c115["A1"]) == 12.9 and AT.altura_guarda(c115["A1"]) == 25.0
+    assert c115["2A1"]["circuitos"] == 2 and len(c115["2A1"]["fases"]) == 6
+    assert c230["A5"]["H"] == 56.5 and AT.fase_baja(c230["A5"]) == 39.4 and len(c230["2A1"]["guardas"]) == 2
+    assert not c115["PS"]["patas"] and c115["D3"]["funcion"] == "T"
+
+
+def test_torre_automatica_por_angulo():
+    from calculos_mecanicos import alta_tension as AT
+    assert AT.torre_auto("115", "sencillo", 1.0, False, False, 3) == "A3"
+    assert AT.torre_auto("115", "sencillo", 20.0, False, False, 3) == "B3"
+    assert AT.torre_auto("115", "sencillo", 40.0, False, False, 3) == "C3"
+    assert AT.torre_auto("115", "sencillo", 70.0, False, False, 3) == "D3"
+    assert AT.torre_auto("115", "sencillo", 0.0, True, False, 3) == "D3"         # extremo = terminal
+    assert AT.torre_auto("115", "sencillo", 0.0, False, True, 3) == "B3"         # retención en tangente
+    assert AT.torre_auto("230", "doble", 3.0, False, False, 5) == "2A4"           # 2A solo llega a la 4
+    assert AT.torre_auto("115", "postes", 20.0, False, False, 3) == "PA"
+
+
+def test_calculo_at_115_kv():
+    motor, pr, ap = _linea_at()
+    r = motor.calcular({"proyecto": pr, "apoyos": ap})
+    assert r["ok"], r.get("errores")
+    s = r["resumen"]
+    assert s["Tipo de línea"] == "Alta tensión 115 kV" and s["Distancia mínima al terreno aplicada (m)"] == 6.1
+    t = _filas(r["at"]["torres"])
+    assert [x["Torre"] for x in t][:2] == ["D3", "A3"] and t[3]["Torre"] == "B3"   # quiebre de 25° en T4
+    # la altura de amarre del plantillado es la fase más baja de la torre (A3: 21,9 m)
+    ap_r = _filas(r["apoyos"])
+    assert ap_r[1]["Altura amarre (m)"] == pytest.approx(21.9)
+    assert r["at"]["guarda"]["filas"] and r["perfil"]["at"]["torres"][1]["codigo"] == "A3"
+    c = _filas(r["at"]["cargas"])[1]
+    assert c["Fase L rotura (kgf)"] > 0 and c["Fase T TMAX (kgf)"] > 0
+    # el guarda cuelga menos que el conductor (factor 0,9 a EDS)
+    g = _filas(r["at"]["guarda"])
+    assert all(x["Flecha guarda FMAX (m)"] < x["Flecha conductor FMAX (m)"] for x in g)
+
+
+def test_distancia_retie_con_altitud_y_230_kv():
+    from calculos_mecanicos import alta_tension as AT
+    from calculos_mecanicos.config import ConfigAT
+    d, _ = AT.distancia_retie(ConfigAT(nivel="230", terreno="vias"), 1600)
+    assert d == pytest.approx(8.5 * (1 + 0.03 * 600 / 300))
+    d, _ = AT.distancia_retie(ConfigAT(nivel="115", terreno="bosque_sin_control"), 500)
+    assert d == 8.6
+
+
+def test_ajustar_alturas_at():
+    from calculos_mecanicos import motor
+    ap = [{"nombre": f"T{i+1}", "x": i * 450.0, "y": 1000.0} for i in range(5)]
+    ter = [{"x": float(x), "cota": 1000.0} for x in range(0, 1801, 25)]
+    pr = {"tipo_linea": "AT", "at": {"nivel": "115", "variante_defecto": 1, "terreno": "bosque_sin_control"}}
+    r = motor.calcular({"proyecto": pr, "apoyos": ap, "terreno": ter})
+    assert r["resumen"]["Vanos que no cumplen distancia"] > 0
+    o = motor.rpc("at_optimizar", {"proyecto": pr, "apoyos": ap, "terreno": ter})
+    assert o["ok"] and o["pendientes"] == 0 and o["cambios"] > 0
+    ap2 = [{**a, **x} for a, x in zip(ap, o["apoyos"])]
+    r2 = motor.calcular({"proyecto": pr, "apoyos": ap2, "terreno": ter})
+    assert r2["resumen"]["Vanos que no cumplen distancia"] == 0
+
+
+def test_mt_no_cambia_con_alta_tension():
+    # un proyecto sin tipo_linea sigue siendo media tensión, sin datos de torres
+    from calculos_mecanicos import motor
+    ap = [{"nombre": f"E{i+1}", "lat": 2.9273 + 0.0008 * i, "lon": -75.2819, "z": 440 + i, "poste_altura": 12} for i in range(4)]
+    r = motor.calcular({"proyecto": {}, "apoyos": ap})
+    assert r["ok"] and "at" not in r and "at" not in r["perfil"] and "Tipo de línea" not in r["resumen"]
+
+
+def test_exportar_at():
+    import io
+    import openpyxl
+    motor, pr, ap = _linea_at("230", "doble")
+    b, _, _ = motor.exportar({"proyecto": pr, "apoyos": ap}, "xlsx")
+    assert {"Torres", "Árbol de cargas", "Cable de guarda"} <= set(openpyxl.load_workbook(io.BytesIO(b)).sheetnames)
+    d, _, _ = motor.exportar({"proyecto": pr, "apoyos": ap}, "dxf")
+    assert b"CABLE_GUARDA" in d and b"TORRES" in d

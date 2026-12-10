@@ -1,5 +1,27 @@
 # Cambios
 
+## Versión 3.4.0 (2026-12-10)
+
+- **Alta tensión 115 kV y 230 kV**, independiente de media tensión. Al crear un proyecto se elige *Media tensión*
+  (postes, como hasta ahora) o *Alta tensión 115 / 230 kV* (torres); también se puede convertir en Parámetros.
+  Los proyectos de media tensión calculan exactamente igual que antes.
+- **Catálogo de torres** tomado de los DXF de familias (`familias_at_datos.py`): 115 kV A1–A5, B, C, D, 2A–2D, postes
+  PS/PA/PT, E, AA, CR, 4C, MC; 230 kV A1–A5, B, C, D, 2A–2D, PS/PA/PT, E, A0, AA, AT, CR, MC. De cada torre: altura,
+  fases (altura y brazo), cables de guarda, función, ángulo máximo y patas de 0 a 9 m.
+- **Torre por estructura** en la tabla (o «Auto»: la familia sale del ángulo de deflexión según la serie sencillo,
+  doble o postes; los extremos son terminales) y **pata**. La altura que gobierna la distancia al terreno es la de la
+  fase más baja + pata; las torres de retención cortan las secciones de tendido.
+- **Cable de guarda** (EHS 3/8", 5/16", Alumoweld, OPGW típico) tendido para que su flecha a EDS sea 0,90 × la del
+  conductor; se verifica su separación con la fase superior en el vano.
+- **Distancia al terreno RETIE** Tabla 3.10.2.a por tipo de terreno (115 kV 6,1 m; 230 kV 8,5 m sobre vías…),
+  +3 % por cada 300 m sobre 1000 m s. n. m.
+- **Torres**: vano viento, vano peso (frío, caliente y con viento), ángulo, oscilación de la cadena de suspensión y
+  **árbol de cargas** (transversal, vertical y longitudinal normal y en rotura) por fase y por guarda; verificación contra
+  los **límites de cada familia** (supuestos de anteproyecto editables en Parámetros: no venían en los planos).
+- **⇧ Ajustar alturas de torres**: sube patas y cuerpos donde falta distancia al terreno.
+- Perfil (pantalla, PDF y DXF) con la silueta de cada torre, su código y el cable de guarda; Excel con las hojas Torres,
+  Árbol de cargas y Cable de guarda. Conductores ACSR Ibis, Hawk, Grosbeak, Drake, Rail y Bluejay en la biblioteca.
+
 ## Versión 3.3.0 (2026-12-10)
 
 - **Capas KMZ / KML de infraestructura existente** (Estructuras y mapa → *🗂 Subir KMZ/KML existente*): redes, postes,
