@@ -10,10 +10,8 @@ def _dato(nombre, valor):
     return f'<Data name="{escape(nombre)}"><value>{escape("" if valor is None else str(valor))}</value></Data>'
 
 
-def proyecto_a_kml(proyecto: dict) -> str:
-    """proyecto = {"nombre", "postes": [{id, nombre, lat, lon, z, altura, tipo, conductor, obs}]}."""
-    postes = [p for p in proyecto.get("postes", []) if p.get("lat") is not None and p.get("lon") is not None]
-    nombre = escape(proyecto.get("nombre") or "Proyecto")
+def _grupo_kml(postes: list[dict], titulo: str | None) -> str:
+    postes = [p for p in postes if p.get("lat") is not None and p.get("lon") is not None]
     pm = []
     for p in postes:
         desc = (f"ID: {p.get('id')}<br>Tipo: {'Retención' if p.get('tipo') == 'R' else 'Suspensión'}"
@@ -26,15 +24,26 @@ def proyecto_a_kml(proyecto: dict) -> str:
             f"{_dato('tipo', p.get('tipo'))}{_dato('conductor', p.get('conductor'))}</ExtendedData>"
             f"<Point><coordinates>{p['lon']:.9f},{p['lat']:.9f},0</coordinates></Point></Placemark>")
     coords = " ".join(f"{p['lon']:.9f},{p['lat']:.9f},0" for p in postes)
-    linea = (f"<Placemark><name>Trazado</name><styleUrl>#linea</styleUrl><LineString><tessellate>1</tessellate>"
+    linea = (f"<Placemark><name>{escape(titulo or 'Trazado')}</name><styleUrl>#linea</styleUrl><LineString><tessellate>1</tessellate>"
              f"<altitudeMode>clampToGround</altitudeMode><coordinates>{coords}</coordinates></LineString></Placemark>"
              if len(postes) > 1 else "")
+    cuerpo = f"<Folder><name>Postes</name>{''.join(pm)}</Folder>{linea}"
+    return f"<Folder><name>{escape(titulo)}</name>{cuerpo}</Folder>" if titulo else cuerpo
+
+
+def proyecto_a_kml(proyecto: dict) -> str:
+    """proyecto = {"nombre", "postes": [{id, nombre, lat, lon, z, altura, tipo, conductor, obs}]}
+    o, para una red de varios tramos, {"nombre", "tramos": [{"nombre", "postes"}]} (una carpeta por tramo)."""
+    nombre = escape(proyecto.get("nombre") or "Proyecto")
+    grupos = proyecto.get("tramos")
+    cuerpo = ("".join(_grupo_kml(g.get("postes") or [], str(g.get("nombre") or "Tramo")) for g in grupos) if grupos
+              else _grupo_kml(proyecto.get("postes") or [], None))
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document>'
             f"<name>{nombre}</name>"
             '<Style id="sus"><IconStyle><color>ff3f78e9</color><scale>0.8</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style>'
             '<Style id="ret"><IconStyle><color>ff4c4cc8</color><scale>1.0</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/square.png</href></Icon></IconStyle></Style>'
             '<Style id="linea"><LineStyle><color>ff3f78e9</color><width>3</width></LineStyle></Style>'
-            f"<Folder><name>Postes</name>{''.join(pm)}</Folder>{linea}</Document></kml>")
+            f"{cuerpo}</Document></kml>")
 
 
 def proyecto_a_kmz(proyecto: dict) -> bytes:

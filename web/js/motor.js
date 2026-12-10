@@ -98,7 +98,7 @@ export const proyectosLocales = {
     return Object.values(leerLocal()).filter((p) => !p.archivado).map((p) => {
       const c = p.datos.calculo || {};
       return { id: p.id, nombre: p.nombre, departamento: p.datos.meta?.departamento, municipio: p.datos.meta?.municipio, creado: p.creado, actualizado: p.actualizado,
-        n_postes: (p.datos.apoyos || []).length, n_versiones: (p.versiones || []).length, calc_fecha: c.fecha, calc_desactualizado: c.desactualizado,
+        n_postes: p.datos.n_estructuras ?? (p.datos.apoyos || []).length, n_tramos: p.datos.n_tramos, n_versiones: (p.versiones || []).length, calc_fecha: c.fecha, calc_desactualizado: c.desactualizado,
         calc_longitud_m: c.longitud_m, calc_vanos: c.vanos, calc_no_cumplen: c.no_cumplen, calc_arrancamiento: c.arrancamiento, calc_advertencias: c.advertencias };
     }).sort((a, b) => (b.actualizado || '').localeCompare(a.actualizado || ''));
   },

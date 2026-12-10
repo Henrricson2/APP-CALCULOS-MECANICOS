@@ -1,7 +1,7 @@
 // Igual que la app de APUs: network-first para el código propio, cache-first para
 // recursos estáticos y para Python en el navegador (Pyodide, ~40 MB, se descarga una vez).
-const CACHE = 'calculos-mt-v40';
-const APP = ['./', './index.html', './styles.css?v=23', './js/app.js?v=38', './js/motor.js?v=21', './js/perfil.js?v=16', './js/geo-ui.js?v=34', './js/estructuras-eh.js?v=6', './js/visor3d.js?v=2', './js/bloques3d.js?v=2', './js/earth3d.js?v=3', './js/cad.js?v=3', './js/clima.js?v=1', './js/mapa.js?v=16', './js/elevacion.js?v=5', './js/geo-ligero.js?v=2', './js/curvas.js?v=3', './js/capas-kml.js?v=1', './js/at-ui.js?v=3', './js/pyworker.js?v=1', './py/motor.json',
+const CACHE = 'calculos-mt-v41';
+const APP = ['./', './index.html', './styles.css?v=24', './js/app.js?v=39', './js/motor.js?v=22', './js/perfil.js?v=16', './js/geo-ui.js?v=35', './js/estructuras-eh.js?v=6', './js/visor3d.js?v=2', './js/bloques3d.js?v=2', './js/earth3d.js?v=3', './js/cad.js?v=3', './js/clima.js?v=1', './js/mapa.js?v=17', './js/elevacion.js?v=6', './js/geo-ligero.js?v=2', './js/curvas.js?v=3', './js/capas-kml.js?v=1', './js/at-ui.js?v=3', './js/tramos.js?v=1', './js/pyworker.js?v=1', './py/motor.json',
   './manifest.webmanifest', './icon.svg', './icon-192.png', './defaults.json', './ejemplo.json', './clima_huila.json', './estructuras_eh.json'];
 
 self.addEventListener('install', (e) => {

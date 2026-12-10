@@ -1,5 +1,26 @@
 # Cambios
 
+## Versión 3.5.0 (2026-12-10)
+
+- **Red de varios tramos en un mismo proyecto.**
+  - **Derivaciones:** un ramal que sale de una estructura de otro tramo (botón ↳ en la fila de la estructura o
+    «↳ Derivación»). El poste de arranque es el mismo en los dos tramos: se mueve y se edita en el tramo de origen,
+    y en la derivación aparece con 🔗.
+  - **Redes independientes:** otra línea del proyecto en otro sitio («＋ Red nueva»).
+  - Cada tramo tiene su tabla de estructuras, su perfil del terreno, su cálculo y su propio conductor (opcional);
+    hipótesis y criterios son los del proyecto. Los nombres de estructura no se repiten en la red (prefijos
+    AP-, D1-, R2-…).
+- **Mapa:** muestra todos los tramos (los otros en línea punteada de color). Tocar un tramo lo abre; también se
+  cambia con el selector de la cabecera o con la tarjeta «Tramos de la red».
+- **Cálculo de la red:** «Calcular» calcula todos los tramos. En el poste compartido se suman las cargas de los
+  dos tramos (tiro, viento, momento y peso en media tensión; transversal, vertical y longitudinal en el árbol de
+  cargas de alta tensión), con aviso si una torre de suspensión tiene una derivación. El Resumen trae la tabla de
+  la red.
+- **Exportar:** toda la red en un solo archivo (Excel con hoja «Red» y una columna «Tramo» en cada hoja; PDF con
+  portada de la red y una sección por tramo; DXF con los perfiles uno debajo del otro; KMZ y mapa HTML con un
+  trazado por tramo) o solo el tramo abierto.
+- Los proyectos de una sola línea no cambian (mismos resultados que en la 3.4.2).
+
 ## Versión 3.4.2 (2026-12-10)
 
 - **Filtro 115 kV / 230 kV** en el buscador de torres de alta tensión: se ven las torres del nivel del proyecto,

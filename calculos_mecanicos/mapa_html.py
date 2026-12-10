@@ -24,8 +24,19 @@ except Exception:  # pragma: no cover - depende del entorno
     HAY_FOLIUM = False
 
 
+def _validos(postes) -> list[dict]:
+    return [p for p in postes or [] if p.get("lat") is not None and p.get("lon") is not None]
+
+
+def _lineas(proyecto: dict) -> list[tuple[str, list[dict]]]:
+    """[(nombre, postes)] — un trazado por tramo de la red (o uno solo)."""
+    if proyecto.get("tramos"):
+        return [(str(t.get("nombre") or "Tramo"), _validos(t.get("postes"))) for t in proyecto["tramos"]]
+    return [("Trazado", _validos(proyecto.get("postes")))]
+
+
 def _postes(proyecto: dict) -> list[dict]:
-    return [p for p in proyecto.get("postes", []) if p.get("lat") is not None and p.get("lon") is not None]
+    return [p for _, ps in _lineas(proyecto) for p in ps]
 
 
 def _popup(p: dict) -> str:
@@ -36,13 +47,14 @@ def _popup(p: dict) -> str:
             f"<br>Lat/Lon: {p['lat']:.6f}, {p['lon']:.6f}")
 
 
-def _con_folium(nombre: str, postes: list[dict]) -> str:
+def _con_folium(nombre: str, postes: list[dict], lineas=None) -> str:
     m = folium.Map(location=[postes[0]["lat"], postes[0]["lon"]], zoom_start=16, tiles=None, control_scale=True)
     folium.TileLayer(SATELITE[0], attr=SATELITE[1], name="Satélite (Esri)", max_zoom=20, max_native_zoom=19).add_to(m)
     folium.TileLayer(CALLES[0], attr=CALLES[1], name="Calles (OpenStreetMap)", max_zoom=20, max_native_zoom=19).add_to(m)
     folium.TileLayer(TOPO[0], attr=TOPO[1], name="Topográfico (OpenTopoMap)", max_zoom=20, max_native_zoom=17).add_to(m)
-    if len(postes) > 1:
-        folium.PolyLine([[p["lat"], p["lon"]] for p in postes], color="#e9783f", weight=4, tooltip="Trazado").add_to(m)
+    for tit, ps in (lineas or [("Trazado", postes)]):
+        if len(ps) > 1:
+            folium.PolyLine([[p["lat"], p["lon"]] for p in ps], color="#e9783f", weight=4, tooltip=tit).add_to(m)
     for p in postes:
         folium.CircleMarker([p["lat"], p["lon"]], radius=7, color="#ffffff", weight=2, fill=True, fill_opacity=1,
                             fill_color="#c84c4c" if p.get("tipo") == "R" else "#1f6fb2",
@@ -71,8 +83,9 @@ for (const f of F) capas[f.nombre] = L.tileLayer(f.url, {maxZoom: 20, maxNativeZ
 capas[F[0].nombre].addTo(m);
 L.control.layers(capas).addTo(m);
 L.control.scale({imperial: false}).addTo(m);
+const LINEAS = __LINEAS__;
 const ll = POSTES.map(p => [p.lat, p.lon]);
-if (ll.length > 1) L.polyline(ll, {color: '#e9783f', weight: 4}).bindTooltip('Trazado').addTo(m);
+for (const [tit, pts] of LINEAS) if (pts.length > 1) L.polyline(pts, {color: '#e9783f', weight: 4}).bindTooltip(tit).addTo(m);
 for (const p of POSTES) L.circleMarker([p.lat, p.lon], {radius: 7, color: '#fff', weight: 2, fillOpacity: 1,
   fillColor: p.tipo === 'R' ? '#c84c4c' : '#1f6fb2'}).bindTooltip(p.nombre).bindPopup(p.popup).addTo(m);
 m.fitBounds(L.latLngBounds(ll), {padding: [40, 40], maxZoom: 18});
@@ -80,7 +93,7 @@ m.fitBounds(L.latLngBounds(ll), {padding: [40, 40], maxZoom: 18});
 """
 
 
-def _plantilla(nombre: str, postes: list[dict]) -> str:
+def _plantilla(nombre: str, postes: list[dict], lineas=None) -> str:
     datos = [{"lat": p["lat"], "lon": p["lon"], "tipo": p.get("tipo"), "nombre": str(p.get("nombre", "")),
               "popup": _popup(p)} for p in postes]
     fondos = [{"nombre": "Satélite (Esri)", "url": SATELITE[0], "attr": SATELITE[1], "max": 19},
@@ -88,7 +101,8 @@ def _plantilla(nombre: str, postes: list[dict]) -> str:
               {"nombre": "Topográfico (OpenTopoMap)", "url": TOPO[0], "attr": TOPO[1], "max": 17}]
     js = lambda o: json.dumps(o, ensure_ascii=False).replace("</", "<\\/")  # noqa: E731
     return (_PLANTILLA.replace("__TITULO__", escape(nombre))
-            .replace("__POSTES__", js(datos)).replace("__FONDOS__", js(fondos)))
+            .replace("__POSTES__", js(datos)).replace("__FONDOS__", js(fondos))
+            .replace("__LINEAS__", js([[t, [[p["lat"], p["lon"]] for p in ps]] for t, ps in (lineas or [("Trazado", postes)])])))
 
 
 def proyecto_a_html(proyecto: dict, usar_folium: bool | None = None) -> str:
@@ -97,6 +111,7 @@ def proyecto_a_html(proyecto: dict, usar_folium: bool | None = None) -> str:
     if not postes:
         raise ValueError("Los postes no tienen coordenadas geográficas.")
     nombre = proyecto.get("nombre") or "Proyecto"
+    lineas = _lineas(proyecto)
     if (HAY_FOLIUM if usar_folium is None else usar_folium):
-        return _con_folium(nombre, postes)
-    return _plantilla(nombre, postes)
+        return _con_folium(nombre, postes, lineas)
+    return _plantilla(nombre, postes, lineas)

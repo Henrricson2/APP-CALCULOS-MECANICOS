@@ -135,7 +135,7 @@ def _terreno_por_estructuras(terreno, apoyos):
     return sorted(pts, key=lambda t: _f(t["x"]))
 
 
-_CAMPOS_ESTRUCTURA = ("poste_altura", "poste_rotura", "poste_peso", "templetes", "estructura", "bajo_cima_m")
+_CAMPOS_ESTRUCTURA = ("poste_altura", "poste_rotura", "poste_peso", "templetes", "estructura", "bajo_cima_m", "cargas_externas")
 
 
 def _datos_payload(payload: dict, proyecto: Proyecto):
@@ -229,14 +229,113 @@ def _resolver(payload: dict):
     return proyecto, datos, res
 
 
+def _errores_de(e) -> list[str]:
+    if isinstance(e, ErrorCalculo):
+        return str(e).split("\n- ") if "\n- " in str(e) else [str(e)]
+    return [f"Parámetros inválidos: {e}"]
+
+
+# ------------------------------------------------------------------ red con varios tramos
+def _propias(datos, res) -> list[dict]:
+    """Cargas de los conductores propios del tramo en cada estructura."""
+    if getattr(res, "at", None):
+        return res.at["propias"]
+    from .estructuras import cargas_propias
+    return cargas_propias(res, getattr(datos, "estructuras", None), getattr(datos, "deflexiones", None))
+
+
+def resolver_red(payload: dict) -> list[dict]:
+    """Red de varios tramos: líneas independientes y derivaciones que arrancan de una estructura de
+    otro tramo. Cada tramo se calcula con su conductor (o el del proyecto); en el poste compartido se
+    suman las cargas del otro tramo (dos pasadas: primero cada tramo solo, luego con las ajenas).
+
+    payload = {proyecto, tramos: [{id, nombre, apoyos, terreno, conductor?, deriva?: {tramo, apoyo}}]}.
+    Devuelve por tramo {id, nombre, ok, errores | proyecto, datos, res, enlaces}."""
+    base = payload.get("proyecto") or {}
+    tramos = payload.get("tramos") or []
+
+    def carga(t, externas=None):
+        pr = dict(base)
+        if t.get("conductor"):
+            pr["conductor"] = t["conductor"]
+        aps = [dict(a) for a in (t.get("apoyos") or [])]
+        for i, ex in (externas or {}).items():
+            if 0 <= i < len(aps):
+                aps[i]["cargas_externas"] = ex
+        return {"proyecto": pr, "apoyos": aps, "terreno": t.get("terreno") or [], "origen": payload.get("origen", "web")}
+
+    out = []
+    for t in tramos:
+        o = {"id": t.get("id"), "nombre": t.get("nombre") or "Tramo", "ok": False, "errores": [], "avisos": []}
+        if len(t.get("apoyos") or []) < 2:
+            o["errores"] = ["El tramo tiene menos de dos estructuras: no se calcula."]
+        else:
+            try:
+                o["proyecto"], o["datos"], o["res"] = _resolver(carga(t))
+                o["ok"] = True
+            except (ErrorCalculo, TypeError, ValueError, KeyError) as e:
+                o["errores"] = _errores_de(e)
+        out.append(o)
+    # enlaces: (tramo hijo, tramo padre, índice de la estructura del padre); el hijo arranca en su estructura 0
+    pos = {t.get("id"): k for k, t in enumerate(tramos)}
+    externas = {k: {} for k in range(len(tramos))}
+    for k, t in enumerate(tramos):
+        d = t.get("deriva") or {}
+        kp = pos.get(d.get("tramo"))
+        if kp is None or kp == k:
+            continue
+        ip = next((j for j, a in enumerate(tramos[kp].get("apoyos") or []) if a.get("id") and a.get("id") == d.get("apoyo")), None)
+        if ip is None:
+            out[k]["avisos"].append(f"La estructura de arranque ya no existe en «{out[kp]['nombre']}»: "
+                                    "el tramo se calculó sin sumar cargas en el poste compartido.")
+            continue
+        hijo, padre = out[k], out[kp]
+        nom_p = (tramos[kp].get("apoyos") or [])[ip].get("nombre")
+        if hijo["ok"]:
+            c = dict(_propias(hijo["datos"], hijo["res"])[0], nombre=f"{hijo['nombre']} (derivación)")
+            externas[kp].setdefault(ip, []).append(c)
+        if padre["ok"]:
+            c = dict(_propias(padre["datos"], padre["res"])[ip], nombre=padre["nombre"])
+            externas[k].setdefault(0, []).append(c)
+        hijo["avisos"].append(f"Arranca en la estructura {nom_p} de «{padre['nombre']}» (poste compartido): "
+                              "en ella se suman las cargas de los dos tramos.")
+        padre["avisos"].append(f"De la estructura {nom_p} sale la derivación «{hijo['nombre']}»: "
+                               "en ese poste se suman las cargas de los dos tramos.")
+    for k, t in enumerate(tramos):     # segunda pasada: tramos con postes compartidos
+        if externas[k] and out[k]["ok"]:
+            try:
+                out[k]["proyecto"], out[k]["datos"], out[k]["res"] = _resolver(carga(t, externas[k]))
+            except (ErrorCalculo, TypeError, ValueError, KeyError) as e:
+                out[k].update(ok=False, errores=_errores_de(e))
+    for o in out:
+        if o["ok"]:
+            for a in reversed(o["avisos"]):
+                o["res"].advertencias.insert(0, a)
+    return out
+
+
+def calcular_red(payload: dict) -> dict:
+    tramos = resolver_red(payload)
+    salida = []
+    for o in tramos:
+        r = _salida(o["proyecto"], o["datos"], o["res"]) if o["ok"] else {"ok": False, "errores": o["errores"]}
+        salida.append({"id": o["id"], "nombre": o["nombre"], **r})
+    ok = any(o["ok"] for o in tramos)
+    return {"ok": ok, "red": True, "tramos": salida,
+            **({} if ok else {"errores": [f"{o['nombre']}: {e}" for o in tramos for e in o["errores"]] or ["Sin tramos para calcular."]})}
+
+
 def calcular(payload: dict) -> dict:
+    if payload.get("tramos"):
+        return calcular_red(payload)
     try:
         proyecto, datos, res = _resolver(payload)
-    except ErrorCalculo as e:
-        return {"ok": False, "errores": str(e).split("\n- ") if "\n- " in str(e) else [str(e)]}
-    except (TypeError, ValueError, KeyError) as e:
-        return {"ok": False, "errores": [f"Parámetros inválidos: {e}"]}
+    except (ErrorCalculo, TypeError, ValueError, KeyError) as e:
+        return {"ok": False, "errores": _errores_de(e)}
+    return _salida(proyecto, datos, res)
 
+
+def _salida(proyecto, datos, res) -> dict:
     n = 48  # puntos por vano para graficar (suficiente y liviano para celular)
     vanos_geo = []
     for i, (c, cf) in enumerate(zip(res.catenarias, res.catenarias_frias)):
@@ -331,6 +430,10 @@ def exportar(payload: dict, formato: str) -> tuple[bytes, str, str]:
         from . import kml
         nombre = (payload.get("proyecto") or {}).get("nombre") or "Proyecto"
         doc = {"nombre": nombre, "postes": payload.get("apoyos") or []}
+        if payload.get("tramos"):
+            sel = [t for t in payload["tramos"] if not payload.get("solo") or t.get("id") == payload["solo"]]
+            doc = {"nombre": nombre, "tramos": [{"nombre": t.get("nombre"), "postes": t.get("apoyos") or []} for t in sel]}
+            doc["postes"] = [p for t in doc["tramos"] for p in t["postes"]]
         if not any(p.get("lat") is not None for p in doc["postes"]):
             raise ValueError("Los postes no tienen coordenadas geográficas: importe o ubique los postes en el mapa.")
         if formato == "html":
@@ -342,10 +445,25 @@ def exportar(payload: dict, formato: str) -> tuple[bytes, str, str]:
     from .exportar import exportar_dxf, exportar_excel, exportar_pdf
     if formato not in _FORMATOS:
         raise ValueError(f"Formato no soportado: {formato}")
-    proyecto, _, res = _resolver(payload)
     sufijo, mime = _FORMATOS[formato]
-    base = _base(proyecto.nombre)
     fn = {"xlsx": exportar_excel, "pdf": exportar_pdf, "dxf": exportar_dxf}[formato]
+    if payload.get("tramos"):           # red de varios tramos: un solo archivo con todos
+        red = resolver_red(payload)
+        malos = [f"{o['nombre']}: {e}" for o in red if not o["ok"] and (not payload.get("solo") or o["id"] == payload["solo"])
+                 for e in o["errores"] if not e.startswith("El tramo tiene menos de dos")]
+        if malos:
+            raise ErrorCalculo("\n- ".join(["No se pudieron calcular todos los tramos"] + malos))
+        solo = payload.get("solo")
+        lista = [(o["nombre"], o["res"]) for o in red if o["ok"] and (not solo or o["id"] == solo)]
+        if not lista:
+            raise ErrorCalculo("El tramo no tiene al menos dos estructuras." if solo else "Ningún tramo tiene al menos dos estructuras.")
+        base = _base(lista[0][1].proyecto.nombre) + ("_RED" if len(lista) > 1 else "_" + _base(lista[0][0])[:30])
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = Path(tmp) / f"salida{sufijo}"
+            fn(None, ruta, tramos=lista)
+            return ruta.read_bytes(), base + sufijo, mime
+    proyecto, _, res = _resolver(payload)
+    base = _base(proyecto.nombre)
     with tempfile.TemporaryDirectory() as tmp:
         ruta = Path(tmp) / f"salida{sufijo}"
         fn(res, ruta)

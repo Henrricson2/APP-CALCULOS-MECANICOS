@@ -105,7 +105,8 @@ class Almacen:
     def listar(self) -> list[dict]:
         with self._con() as c:
             filas = c.execute("""SELECT p.id, p.nombre, p.departamento, p.municipio, p.sistema, p.creado,
-                                        p.actualizado, json_array_length(json_extract(p.datos,'$.apoyos')) AS n_postes,
+                                        p.actualizado, COALESCE(json_extract(p.datos,'$.n_estructuras'), json_array_length(json_extract(p.datos,'$.apoyos'))) AS n_postes,
+                                        json_extract(p.datos,'$.n_tramos') AS n_tramos,
                                         json_extract(p.datos,'$.calculo.fecha') AS calc_fecha,
                                         json_extract(p.datos,'$.calculo.desactualizado') AS calc_desactualizado,
                                         json_extract(p.datos,'$.calculo.longitud_m') AS calc_longitud_m,

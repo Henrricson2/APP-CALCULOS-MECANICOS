@@ -286,7 +286,7 @@ def resolver(payload: dict, proyecto: Proyecto):
     g_vto = _gravivanos(c_viento, x)
     gg_vto = _gravivanos(_catenarias(res_g, kv), x)
     a = np.diff(x)
-    filas_t, filas_c = [], []
+    filas_t, filas_c, propias = [], [], []
     n_mal = 0
     for i, T in enumerate(torres):
         t = T["t"]
@@ -338,6 +338,19 @@ def resolver(payload: dict, proyecto: Proyecto):
             "Oscilación cadena (°)": round(osc, 1) if osc is not None else None,
             "Estado": "Cumple" if not motivos else "NO cumple", "Observaciones": "; ".join(motivos),
         })
+        nfa, nga = len(t["fases"]), len(t["guardas"])
+        propias.append({"T": round(Tf * nfa + Tg * nga, 1), "V": round(Vf * nfa + Vg * nga, 1),
+                        "L": round(Lf * nfa + Lg * nga, 1), "torre": T["codigo"], "funcion": t["funcion"]})
+        ext = apoyos[i].get("cargas_externas") or []
+        eT = sum(float(e.get("T") or 0) for e in ext)
+        eV = sum(float(e.get("V") or 0) for e in ext)
+        eL = sum(float(e.get("L") or 0) for e in ext)
+        if ext:
+            nom_ext = ", ".join(str(e.get("nombre") or "otro tramo") for e in ext)
+            if i not in (0, n - 1) and t["funcion"] == "S":
+                adv.append(f"Torre {nombres[i]} ({T['codigo']}): de ella sale otro tramo de la red ({nom_ext}); una torre "
+                           "de suspensión no admite ese tiro. Use una torre de retención o terminal.")
+            filas_t[-1]["Observaciones"] = "; ".join(x for x in (filas_t[-1]["Observaciones"], f"comparte la torre con {nom_ext}") if x)
         filas_c.append({
             "Estructura": nombres[i], "Torre": T["codigo"],
             f"Fase T {kv} (kgf)": round(Tf, 1), "Fase V (kgf)": round(Vf, 1), "Fase L normal (kgf)": round(Lf, 1),
@@ -345,8 +358,11 @@ def resolver(payload: dict, proyecto: Proyecto):
             f"Guarda T {kv} (kgf)": round(Tg, 1), "Guarda V (kgf)": round(Vg, 1), "Guarda L normal (kgf)": round(Lg, 1),
             "Guarda L rotura (kgf)": round(Lg_rot, 1),
             "Fases": len(t["fases"]), "Guardas": len(t["guardas"]),
-            f"Total transversal {kv} (kgf)": round(Tf * len(t["fases"]) + Tg * len(t["guardas"]), 1),
-            "Total vertical (kgf)": round(Vf * len(t["fases"]) + Vg * len(t["guardas"]), 1),
+            **({"Otros tramos": nom_ext, f"Otros tramos T {kv} (kgf)": round(eT, 1), "Otros tramos V (kgf)": round(eV, 1),
+                "Otros tramos L (kgf)": round(eL, 1)} if ext else {}),
+            f"Total transversal {kv} (kgf)": round(Tf * nfa + Tg * nga + eT, 1),
+            "Total vertical (kgf)": round(Vf * nfa + Vg * nga + eV, 1),
+            "Total longitudinal normal (kgf)": round(Lf * nfa + Lg * nga + eL, 1),
         })
     df_t, df_c = pd.DataFrame(filas_t), pd.DataFrame(filas_c)
 
@@ -363,7 +379,8 @@ def resolver(payload: dict, proyecto: Proyecto):
     }
     adv.insert(0, f"Distancia al terreno: {det_dist} = {crit.distancia_minima_terreno_m:.2f} m.")
     res.at = {"nivel": nivel, "torres": torres, "tabla_torres": df_t, "cargas": df_c, "guarda": tabla_guarda,
-              "res_guarda": res_g, "res_sup": res_sup, "hip_cargas": kv}
+              "res_guarda": res_g, "res_sup": res_sup, "hip_cargas": kv,
+              "propias": propias}
     res.proyecto = p
     return datos, res
 

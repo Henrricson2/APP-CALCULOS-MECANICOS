@@ -1,12 +1,13 @@
 // App Cálculos Mecánicos MT — interfaz PWA (PC, web y celular).
-import { detectarMotor } from './motor.js?v=21';
+import { detectarMotor } from './motor.js?v=22';
 import { dibujarPerfil, paginas, paginasEscala, perfilInteractivo, abscisaK, COLORES_CIRCUITOS } from './perfil.js?v=16';
-import { instalarGeo } from './geo-ui.js?v=34';
+import { instalarGeo } from './geo-ui.js?v=35';
 import { generarKML3D } from './earth3d.js?v=3';
 import { generarDXF, generarBibliotecaDXF } from './cad.js?v=3';
 import { visorProyecto } from './visor3d.js?v=2';
 import { cargarCatalogo } from './estructuras-eh.js?v=6';
 import { esAT, nivelAT, aplicarAT, aplicarMT, etiquetaTipo, tarjetasParametrosAT, enlazarParametrosAT, tarjetasResumenAT, tabsAT, tablaAT } from './at-ui.js?v=3';
+import { iniciarTramos, tramoActivo, hayRed, activar, volcar, serializarTramos, cargarTramos, totalEstructuras, payloadRed, resumenRed, colorTramo, sincronizar } from './tramos.js?v=1';
 import { cargarClima, buscarMunicipio, propuesta, aplicarClima, editadas, menosExigente, renombrar, NORMA, MODOS, DELTA_CONDUCTOR } from './clima.js?v=1';
 // celulares y tabletas con navegador antiguo
 if (!Array.prototype.at) Object.defineProperty(Array.prototype, 'at', { value(n) { n = Math.trunc(n) || 0; if (n < 0) n += this.length; return this[n]; }, configurable: true, writable: true });
@@ -69,25 +70,47 @@ function resumenCalculo() {
     arrancamiento: s['Apoyos con arrancamiento'] ?? null, advertencias: (r.advertencias || []).length };
 }
 function estadoProyecto() {
+  iniciarTramos(S);
+  const red = hayRed(S);
+  // el tramo abierto va en apoyos/terreno/resultado (como antes); los demás tramos de la red, en «tramos»
   return { proyecto: S.proyecto, apoyos: S.apoyos, terreno: S.terreno, archivo: S.archivo, meta: S.meta,
-    resultado: S.resultado, desactualizado: !!S.desactualizado, calculado: S.calculado || null, calculo: resumenCalculo() };
+    resultado: S.resultado, desactualizado: !!S.desactualizado, calculado: S.calculado || null,
+    calculo: red ? resumenRed(S) : resumenCalculo(),
+    tramos: serializarTramos(S), tramo_activo: S.tramoId, n_tramos: S.tramos.length, n_estructuras: totalEstructuras(S) };
 }
 function aplicarEstado(d) {
   S.proyecto = fusionar(clon(S.defaults), d.proyecto || {});
   S.apoyos = d.apoyos || []; S.terreno = d.terreno || []; S.archivo = d.archivo || '';
   S.resultado = d.resultado || null; S.desactualizado = !!d.desactualizado; S.calculado = d.calculado || null; S.pagina = 0;
+  cargarTramos(S, d);
 }
 function guardar() {
   const d = estadoProyecto();
   try { localStorage.setItem(CLAVE, JSON.stringify(d)); }
-  catch { try { localStorage.setItem(CLAVE, JSON.stringify({ ...d, resultado: null })); } catch { /* sin almacenamiento */ } }
+  catch { try { localStorage.setItem(CLAVE, JSON.stringify({ ...d, resultado: null, tramos: d.tramos.map((t) => ({ ...t, resultado: null })) })); } catch { /* sin almacenamiento */ } }
 }
 function restaurar() {
   try { const d = JSON.parse(localStorage.getItem(CLAVE) || 'null'); if (d && d.proyecto) return d; } catch { /* nada */ }
   return null;
 }
-function marcarCambio() { if (S.resultado) S.desactualizado = true; guardar(); actualizarCabecera(); GEO.programarGuardado(); }
-function payload() { return { proyecto: S.proyecto, apoyos: S.apoyos, terreno: S.terreno, origen: S.archivo || 'web' }; }
+function marcarCambio() {
+  if (S.resultado) S.desactualizado = true;
+  // en una red, un cambio puede mover las cargas del poste compartido: todos los cálculos quedan por repetir
+  if (hayRed(S)) S.tramos.forEach((t) => { if (t.resultado && t.id !== S.tramoId) t.desactualizado = true; });
+  guardar(); actualizarCabecera(); GEO.programarGuardado();
+}
+/** Abre otro tramo de la red en la vista actual. */
+function cambiarTramo(id) {
+  if (id === S.tramoId) return;
+  activar(S, id); guardar(); actualizarCabecera();
+  ir(S.vista, true);
+  const t = tramoActivo(S);
+  toast(`Tramo «${t.nombre}» abierto${S.resultado ? '' : ' (sin calcular)'}.`);
+}
+function payload() {
+  const c = tramoActivo(S)?.conductor;   // un tramo de la red puede llevar su propio conductor
+  return { proyecto: c ? { ...S.proyecto, conductor: c } : S.proyecto, apoyos: S.apoyos, terreno: S.terreno, origen: S.archivo || 'web' };
+}
 
 // ------------------------------------------------------------------ motor
 async function asegurarMotor() {
@@ -157,7 +180,43 @@ function torreAuto(i) {
   return t.filas[i]?.[t.columnas.indexOf('Torre')] ?? null;
 }
 
+async function calcularRed({ irA } = {}) {
+  volcar(S);
+  if (!S.tramos.some((t) => (t.apoyos || []).length >= 2)) { toast('Ningún tramo tiene al menos 2 estructuras.', 'warn'); ir('datos'); return; }
+  const btn = $('#btn-calcular'); btn.classList.add('loading');
+  try {
+    cargando(S.motor.tipo === 'navegador' && !S.motor.py ? 'Preparando Python en el navegador…' : 'Calculando la red…');
+    await asegurarMotor();
+    cargando(`Calculando la red (${S.tramos.length} tramos)…`);
+    const r = await S.motor.calcular(payloadRed(S, S.archivo || 'web'));
+    cargando('');
+    if (!r.ok || !r.red) {
+      modal('No se pudo calcular', `<ul class="adv-list">${(r.errores || []).filter(Boolean).map((e) => `<li class="err">✖ ${h(e)}</li>`).join('')}</ul>`);
+      return;
+    }
+    const ahora = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+    const fallos = [];
+    for (const tr of r.tramos) {
+      const t = S.tramos.find((x) => x.id === tr.id); if (!t) continue;
+      if (tr.ok) { Object.assign(t, { resultado: tr, desactualizado: false, calculado: ahora }); t.errores = null; }
+      else { Object.assign(t, { resultado: null, desactualizado: false }); t.errores = tr.errores; if ((t.apoyos || []).length >= 2) fallos.push(`${t.nombre}: ${(tr.errores || []).join(' ')}`); }
+    }
+    const t = tramoActivo(S);
+    S.resultado = t.resultado; S.desactualizado = false; S.calculado = t.calculado;
+    if (S.resultado) S.pagina = Math.min(S.pagina, Math.max(0, paginas(S.resultado.perfil, porPagina()).length - 1));
+    guardar(); GEO.programarGuardado(0);
+    const rs = resumenRed(S);
+    toast(`Red calculada: ${r.tramos.filter((x) => x.ok).length} de ${r.tramos.length} tramos · ${rs?.vanos ?? 0} vanos · ${rs?.no_cumplen ?? 0} sin distancia · ${rs?.arrancamiento ?? 0} con arrancamiento`, 'success');
+    if (fallos.length) modal('Tramos sin calcular', `<ul class="adv-list">${fallos.map((e) => `<li class="err">✖ ${h(e)}</li>`).join('')}</ul>`);
+    actualizarCabecera();
+    ir(irA || (S.vista === 'datos' || S.vista === 'parametros' ? 'resumen' : S.vista), true);
+  } catch (e) {
+    cargando(''); console.error(e); toast('Error: ' + e.message, 'error');
+  } finally { btn.classList.remove('loading'); }
+}
+
 async function calcular({ irA } = {}) {
+  if (hayRed(S)) return calcularRed({ irA });
   if (S.apoyos.length < 2) { toast('Ingrese o importe al menos 2 apoyos.', 'warn'); ir('datos'); return; }
   const btn = $('#btn-calcular'); btn.classList.add('loading');
   try {
@@ -202,11 +261,14 @@ async function importarExcel(archivo) {
 }
 
 async function exportar(fmt) {
-  if (S.apoyos.length < 2) return toast('No hay datos para exportar.', 'warn');
+  const red = hayRed(S) && S.exportarAlcance !== 'tramo';
+  if (!red && S.apoyos.length < 2) return toast('No hay datos para exportar.', 'warn');
   try {
-    cargando(`Generando ${fmt.toUpperCase()}…`);
+    cargando(`Generando ${fmt.toUpperCase()}${red ? ` de la red (${S.tramos.length} tramos)` : ''}…`);
     await asegurarMotor();
-    const { blob, nombre } = await S.motor.exportar(payload(), fmt);
+    // solo el tramo abierto: se calcula con la red (cargas del poste compartido) y se exporta ese tramo
+    const datos = hayRed(S) ? { ...payloadRed(S, S.archivo || 'web'), ...(red ? {} : { solo: S.tramoId }) } : payload();
+    const { blob, nombre } = await S.motor.exportar(datos, fmt);
     cargando(''); descargar(blob, nombre); toast(`${nombre} descargado.`, 'success');
   } catch (e) { cargando(''); toast('No se pudo exportar: ' + e.message, 'error'); }
 }
@@ -350,6 +412,14 @@ function actualizarCabecera() {
   if (!chip) { chip = document.createElement('span'); chip.id = 'bc-tipo'; $('#bc-proyecto').after(chip); }
   chip.className = `badge tipo-linea ${esAT(S) ? 'at' : 'mt'}`; chip.textContent = S.proyecto ? (esAT(S) ? `AT ${nivelAT(S)} kV` : 'MT') : '';
   chip.title = S.proyecto ? `Proyecto de ${etiquetaTipo(S).toLowerCase()}` : '';
+  // tramo abierto de la red (solo si hay más de uno)
+  let st = $('#bc-tramo');
+  if (!st) { st = document.createElement('select'); st.id = 'bc-tramo'; st.className = 'select bc-tramo'; st.title = 'Tramo de la red que se está viendo'; chip.after(st); st.onchange = () => cambiarTramo(st.value); }
+  st.hidden = !S.proyecto || !hayRed(S);
+  if (!st.hidden) {
+    st.innerHTML = S.tramos.map((t) => `<option value="${h(t.id)}" ${t.id === S.tramoId ? 'selected' : ''}>${t.deriva ? '↳ ' : ''}${h(t.nombre)} (${(t.id === S.tramoId ? S.apoyos : t.apoyos || []).length})</option>`).join('');
+    st.style.borderColor = colorTramo(S, tramoActivo(S));
+  }
   const n = S.resultado?.advertencias?.length || 0;
   const badge = $('#nav-adv'); badge.hidden = !n; badge.textContent = n;
   $('#btn-calcular').innerHTML = S.desactualizado ? '↻ Recalcular' : '▶ Calcular';
@@ -358,6 +428,26 @@ function abrirMenu() { $('#sidebar').classList.add('open'); $('#scrim').hidden =
 function cerrarMenu() { $('#sidebar').classList.remove('open'); $('#scrim').hidden = true; }
 const porPagina = () => Math.max(1, +(S.proyecto?.salida?.vanos_por_pagina) || 5);
 
+// Tarjeta de la red (varios tramos): estado de cada tramo y acceso directo
+function tarjetaRed() {
+  if (!hayRed(S)) return '';
+  volcar(S);
+  const filas = S.tramos.map((t) => {
+    const r = t.resultado, z = r?.resumen || {}, act = t.id === S.tramoId;
+    const padre = t.deriva ? S.tramos.find((x) => x.id === t.deriva.tramo) : null;
+    const arr = padre ? (padre.apoyos || []).find((a) => a.id === t.deriva.apoyo)?.nombre : null;
+    const estado = !r ? (t.errores?.length ? `<span class="badge badge-red" title="${h(t.errores.join(' '))}">error</span>` : '<span class="badge">sin calcular</span>')
+      : `${t.desactualizado ? '<span class="badge badge-orange">desactualizado</span> ' : ''}${z['Vanos que no cumplen distancia'] ? `<span class="badge badge-red">${z['Vanos que no cumplen distancia']} sin distancia</span>` : '<span class="badge badge-green">cumple</span>'}`;
+    return `<tr class="${act ? 'row-actual' : ''}"><td><span class="tramo-dot" style="background:${colorTramo(S, t)}"></span><b>${h(t.nombre)}</b>${act ? ' <span class="small muted">(abierto)</span>' : ''}</td>
+      <td class="small">${padre ? `↳ de ${h(padre.nombre)}${arr ? ` en ${h(arr)}` : ''}${t.deriva?.huerfana ? ' <span class="badge badge-red">arranque borrado</span>' : ''}` : 'Independiente'}</td>
+      <td class="num">${(t.apoyos || []).length}</td><td class="small">${h(t.conductor?.nombre || `${S.proyecto.conductor?.nombre || ''} (proyecto)`)}</td>
+      <td class="num">${r ? nf(z['Longitud horizontal (m)'], 1) : '—'}</td><td class="num">${r ? z['Número de vanos'] : '—'}</td><td>${estado}</td>
+      <td>${act ? '' : `<button class="btn btn-small" data-tramo="${h(t.id)}">Abrir</button>`}</td></tr>`;
+  }).join('');
+  const rs = resumenRed(S);
+  return `<div class="card" style="margin-bottom:18px"><div class="section-head"><h2>Red: ${S.tramos.length} tramos</h2><span class="small muted">${rs ? `${nf(rs.longitud_m, 1)} m · ${rs.vanos} vanos · ${rs.no_cumplen} sin distancia · ${rs.advertencias} advertencias` : 'Pulse Calcular: se calculan todos los tramos y se suman las cargas en los postes compartidos.'}</span></div>
+    <div class="table-wrap"><table><thead><tr><th>Tramo</th><th>Arranque</th><th>Estructuras</th><th>Conductor</th><th>Longitud (m)</th><th>Vanos</th><th>Estado</th><th></th></tr></thead><tbody>${filas}</tbody></table></div></div>`;
+}
 function avisoDesactualizado() {
   return S.desactualizado ? `<ul class="adv-list" style="margin-bottom:14px"><li class="info">↻ Cambió los datos o parámetros. Pulse <b>Recalcular</b> para actualizar los resultados.</li></ul>` : '';
 }
@@ -391,6 +481,8 @@ async function colocarEnPerfil(x, z) {
 }
 function enlazarAcciones(vc) {
   $$('[data-act]', vc).forEach((b) => b.addEventListener('click', () => ACCIONES[b.dataset.act]?.(b)));
+  $$('[data-tramo]', vc).forEach((b) => b.addEventListener('click', () => cambiarTramo(b.dataset.tramo)));
+  $$('input[name="exp-alcance"]', vc).forEach((r) => r.addEventListener('change', () => { S.exportarAlcance = r.value; }));
 }
 const ACCIONES = {
   importar: () => $('#file-excel').click(),
@@ -562,7 +654,7 @@ const VISTAS = {
     const r = S.resultado;
     if (!r) {
       return `<div class="page-head"><div><h1>Plantillado y cálculo mecánico</h1><p>Catenarias, cambio de estado por vano regulador, distancias de seguridad, gravivano/eolovano y exportación a Excel, PDF y DXF. Hipótesis por defecto según EH-RAA-004 (Electrohuila).</p></div></div>
-      <div class="split"><div>${sinResultado()}</div>
+      ${tarjetaRed()}<div class="split"><div>${sinResultado()}</div>
       <div class="card"><div class="section-head"><h3>Cómo empezar</h3></div><ol class="steps">
         <li><span><b>Estructuras y mapa:</b> registre cada estructura con coordenadas, cota, poste (altura, carga de rotura, peso) y, donde se necesiten, sus templetes.</span></li>
         <li><span><b>Parámetros:</b> revise conductor, hipótesis, distancia mínima y criterios de postes y templetes.</span></li>
@@ -573,9 +665,9 @@ const VISTAS = {
     const s = r.resumen;
     const nNo = s['Vanos que no cumplen distancia'], nAr = s['Apoyos con arrancamiento'];
     const claveTotal = Object.keys(s).find((k) => k.startsWith('Conductor total'));
-    return `${avisoDesactualizado()}<div class="page-head"><div><h1>${h(S.proyecto.nombre)}</h1><p>${h(s['Conductor'])} · modo <b>${h(s['Modo de flecha'])}</b> · ${s['Secciones de tendido']} sección(es) de tendido</p></div>
+    return `${avisoDesactualizado()}<div class="page-head"><div><h1>${h(S.proyecto.nombre)}${hayRed(S) ? ` <span class="small muted">· ${h(tramoActivo(S).nombre)}</span>` : ''}</h1><p>${h(s['Conductor'])} · modo <b>${h(s['Modo de flecha'])}</b> · ${s['Secciones de tendido']} sección(es) de tendido</p></div>
       <div class="actions">${r.at ? '<button class="btn btn-primary" data-act="at-ajustar" title="Sube patas y cuerpos de torre donde no se cumple la distancia al terreno">⇧ Ajustar alturas de torres</button>' : ''}<button class="btn" data-act="ir-perfil">⌒ Ver perfil</button><button class="btn btn-navy" data-act="xlsx">⇩ Excel</button><button class="btn btn-navy" data-act="pdf">⇩ PDF</button><button class="btn btn-navy" data-act="dxf">⇩ DXF</button></div></div>
-    <div class="grid grid-4">
+    ${tarjetaRed()}<div class="grid grid-4">
       <div class="card stat"><span class="stat-label">Apoyos / vanos</span><span class="stat-value">${s['Número de apoyos']} / ${s['Número de vanos']}</span><span class="stat-note">${s['Secciones de tendido']} secciones de tendido</span></div>
       <div class="card stat"><span class="stat-label">Longitud horizontal</span><span class="stat-value">${nf(s['Longitud horizontal (m)'], 1)}<small>m</small></span><span class="stat-note">Conductor por fase: ${nf(s['Longitud de conductor por fase (m)'], 1)} m</span></div>
       <div class="card stat"><span class="stat-label">${h(claveTotal || 'Conductor total')}</span><span class="stat-value">${nf(s[claveTotal], 0)}<small>m</small></span><span class="stat-note">Cantidad para compra</span></div>
@@ -742,8 +834,13 @@ const VISTAS = {
   exportar() {
     const tarjeta = (fmt, color, titulo, texto) => `<div class="card export-card"><div class="ico" style="background:${color}">${fmt.toUpperCase()}</div><h3 style="margin:0;color:var(--navy)">${titulo}</h3><p class="muted small" style="margin:0;flex:1">${texto}</p><button class="btn btn-navy" data-act="${fmt}">⇩ Descargar ${fmt.toUpperCase()}</button></div>`;
     const url = location.origin + location.pathname;
+    const t = tramoActivo(S);
+    const alcance = hayRed(S) ? `<div class="card" style="margin-bottom:16px"><div class="section-head"><h2>¿Qué exportar?</h2><span class="small muted">Excel, PDF, DXF, KMZ y mapa HTML</span></div>
+      <label class="radio-linea"><input type="radio" name="exp-alcance" value="red" ${S.exportarAlcance !== 'tramo' ? 'checked' : ''}> <b>Toda la red</b> (${S.tramos.length} tramos en un solo archivo: una hoja/sección por tramo y una tabla resumen de la red)</label>
+      <label class="radio-linea"><input type="radio" name="exp-alcance" value="tramo" ${S.exportarAlcance === 'tramo' ? 'checked' : ''}> Solo el tramo abierto: <b>${h(t.nombre)}</b></label>
+      <p class="small muted" style="margin:6px 0 0">En ambos casos se suman las cargas de los postes compartidos con las derivaciones. El plano en planta + 3D y Google Earth 3D son del tramo abierto.</p></div>` : '';
     return `<div class="page-head"><div><h1>Exportar</h1><p>Los archivos se generan con el motor Python (los mismos de la versión de escritorio).</p></div></div>
-    <div class="grid grid-3">
+    ${alcance}<div class="grid grid-3">
       ${tarjeta('xlsx', '#218c84', 'Memoria de cálculo', 'Resumen, vanos, apoyos, secciones, tabla de tendido, advertencias y parámetros.')}
       ${tarjeta('pdf', '#c84c4c', 'Plano de plantillado (A3)', 'Resumen, perfiles paginados con terreno y distancia mínima, y tabla de vanos.')}
       ${tarjeta('dxf', '#214e6b', 'DXF escala 1:1', 'Capas: terreno, seguridad, conductor, postes, textos y abscisas para AutoCAD.')}
@@ -927,7 +1024,7 @@ const ENLACES = {
 const GEO = instalarGeo({
   S, $, $$, h, nf, num, toast, modal, cargando, descargar, clon, fusionar,
   pegarTerreno: () => modalPegar('terreno'), estadoProyecto, aplicarEstado,
-  ir, marcarCambio, guardar, calcular, actualizarCabecera, asegurarMotor, enlazarAcciones, importarExcel, exportar,
+  ir, marcarCambio, guardar, calcular, actualizarCabecera, asegurarMotor, enlazarAcciones, importarExcel, exportar, cambiarTramo,
   climaProyecto: (proyecto, municipio) => aplicarClima(proyecto, buscarMunicipio(S.clima, municipio)),
   asegurarClima: () => asegurarClima(),
 });

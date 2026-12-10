@@ -92,6 +92,14 @@ No es necesaria: el satélite gratuito funciona sin clave. Úsela solo si prefie
 2. Restringir la clave por **sitio web** a la dirección de la app (p. ej. `http://127.0.0.1:8766/*` y la IP de la intranet).
 3. Pegarla en *Parámetros → Mapa satelital*. Cupo gratuito: 10 000 cargas de mapa/mes.
 
+## Red de varios tramos (derivaciones y redes independientes)
+
+Un proyecto puede tener varios tramos: el principal, **derivaciones** que salen de una estructura de otro tramo
+(↳ en la fila de la estructura) y **redes independientes** en otros sitios («＋ Red nueva» en Estructuras y mapa).
+Cada tramo tiene su tabla, su perfil, su cálculo y, si se quiere, otro conductor. El poste donde arranca una
+derivación es compartido: se edita en el tramo de origen y, al calcular, se verifica con las cargas de los dos
+tramos (`motor.resolver_red`). Las exportaciones pueden ser de toda la red en un archivo o del tramo abierto.
+
 ## Uso
 
 | Acción | Archivo |

@@ -96,6 +96,8 @@ export class PlantaSVG {
     out.push('</g>');
     // capas KMZ/KML de infraestructura existente (debajo del trazado)
     if (this.infra?.length) out.push(this._svgInfra());
+    // otros tramos de la red (se tocan para abrirlos)
+    if (this.otros?.length) out.push(this._svgOtros());
     // trazado
     const v = this.postes.map((p, i) => ({ p, i })).filter((o) => o.p.E != null);
     for (let k = 0; k < v.length - 1; k++) {
@@ -132,6 +134,25 @@ export class PlantaSVG {
   }
 
   setInfra(capas, { nombres } = {}) { this.infra = capas; this.nombresInfra = !!nombres; this.dibujar(); }
+  setOtros(lista) { this.otros = lista || []; this.dibujar(); }
+  _svgOtros() {
+    const out = ['<g class="otros-tramos">'];
+    for (const t of this.otros) {
+      const v = t.postes.filter((p) => p.E != null);
+      const pts = v.map((p) => this.aPant(p.E, p.N).map((x) => x.toFixed(1)).join(',')).join(' ');
+      out.push(`<g class="otro" data-t="${esc(t.id)}"><title>${esc(t.nombre)} · toque para abrir este tramo</title>`);
+      if (v.length > 1) out.push(`<polyline points="${pts}" fill="none" stroke="${t.color}" stroke-width="3" stroke-dasharray="9 5" opacity="0.9"/><polyline points="${pts}" fill="none" stroke="transparent" stroke-width="12"/>`);
+      for (const p of v) {
+        const [x, y] = this.aPant(p.E, p.N);
+        out.push(`<circle cx="${x}" cy="${y}" r="5" fill="${t.color}" stroke="#fff" stroke-width="1.5"/>`);
+        if (this.etiquetas) out.push(`<text x="${x + 8}" y="${y - 6}" class="etq etq-otro">${esc(p.nombre)}</text>`);
+      }
+      if (v.length) { const [x, y] = this.aPant(v[Math.floor(v.length / 2)].E, v[Math.floor(v.length / 2)].N); out.push(`<text x="${x + 10}" y="${y + 16}" class="etq-tramo" fill="${t.color}">${esc(t.nombre)}</text>`); }
+      out.push('</g>');
+    }
+    out.push('</g>');
+    return out.join('');
+  }
   enfocarInfra(bbox) {
     const [s, o, n, e] = bbox; const a = proyectar('ORIGEN_NACIONAL', s, o), b = proyectar('ORIGEN_NACIONAL', n, e);
     this.cE = (a[0] + b[0]) / 2; this.cN = (a[1] + b[1]) / 2;
@@ -210,6 +231,8 @@ export class PlantaSVG {
   _click(pos, target) {
     const [E, N] = this.aMundo(...pos);
     const g = target?.closest?.('.poste');
+    const ot = target?.closest?.('.otro');
+    if (ot && !g && (this.modo === 'mover' || this.modo === 'seleccionar')) { this.op.onTramo?.(ot.dataset.t); return; }
     if (this.modo === 'mover' || this.modo === 'seleccionar') { this.op.onSelect?.(g ? +g.dataset.i : -1); return; }
     if (this.modo === 'agregar') { this.op.onAdd?.({ E, N }); return; }
     if (this.modo === 'insertar') {
@@ -268,7 +291,25 @@ export class PlantaGoogle {
     this.mapa.addListener('click', (e) => this._click(e.latLng, -1));
     this.linea.addListener('click', (e) => this._click(e.latLng, 'linea'));
   }
-  destruir() { this.marcas.forEach((m) => m.setMap(null)); (this.objInfra || []).forEach((o) => o.setMap(null)); this.linea.setMap(null); this.cont.innerHTML = ''; }
+  destruir() { this.marcas.forEach((m) => m.setMap(null)); (this.objInfra || []).forEach((o) => o.setMap(null)); (this.objOtros || []).forEach((o) => o.setMap(null)); this.linea.setMap(null); this.cont.innerHTML = ''; }
+  setOtros(lista) {
+    const g = window.google.maps;
+    (this.objOtros || []).forEach((o) => o.setMap(null)); this.objOtros = [];
+    for (const t of lista || []) {
+      const v = t.postes.filter((p) => p.lat != null);
+      const abrir = (e) => { if (this.modo === 'mover') this.op.onTramo?.(t.id); else this._click(e.latLng, -1); };
+      if (v.length > 1) {
+        const l = new g.Polyline({ map: this.mapa, path: v.map((p) => ({ lat: p.lat, lng: p.lon })), strokeOpacity: 0, zIndex: 2,
+          icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 1, strokeColor: t.color, strokeWeight: 3, scale: 3 }, offset: '0', repeat: '14px' }] });
+        l.addListener('click', abrir); this.objOtros.push(l);
+      }
+      for (const p of v) {
+        const m = new g.Marker({ map: this.mapa, position: { lat: p.lat, lng: p.lon }, title: `${t.nombre} · ${p.nombre} (toque para abrir el tramo)`, zIndex: 2,
+          icon: { path: g.SymbolPath.CIRCLE, scale: 5, fillColor: t.color, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 1.5 } });
+        m.addListener('click', abrir); this.objOtros.push(m);
+      }
+    }
+  }
   setInfra(capas) {
     const g = window.google.maps;
     (this.objInfra || []).forEach((o) => o.setMap(null)); this.objInfra = [];
@@ -408,6 +449,7 @@ export class PlantaLeaflet {
     this.capaInfra = L.layerGroup().addTo(this.mapa);
     this.capaEtqInfra = L.layerGroup().addTo(this.mapa);
     this.mapa.on('moveend zoomend', () => this._etiquetasInfra());
+    this.capaOtros = L.layerGroup().addTo(this.mapa);
     this.capaPostes = L.layerGroup().addTo(this.mapa);
     this.linea = L.polyline([], { color: COL.linea, weight: 4 }).addTo(this.mapa);
     this.lineaMed = L.polyline([], { color: '#ffffff', weight: 2, dashArray: '6 4' }).addTo(this.mapa);
@@ -429,6 +471,20 @@ export class PlantaLeaflet {
   }
   enfocar(i) { const p = this.postes[i]; if (p?.lat != null && !this.mapa.getBounds().pad(-0.02).contains([p.lat, p.lon])) this.mapa.panTo([p.lat, p.lon]); }
   dibujar() { this._marcas(); }
+  setOtros(lista) {
+    const L = window.L;
+    this.capaOtros.clearLayers();
+    for (const t of lista || []) {
+      const v = t.postes.filter((p) => p.lat != null);
+      const abrir = (e) => { L.DomEvent.stopPropagation(e); if (this.modo === 'mover') this.op.onTramo?.(t.id); else this._click(e.latlng, -1); };
+      if (v.length > 1) L.polyline(v.map((p) => [p.lat, p.lon]), { color: t.color, weight: 3, dashArray: '9 6', opacity: 0.95 })
+        .bindTooltip(`${esc(t.nombre)} · toque para abrir`, { sticky: true }).on('click', abrir).addTo(this.capaOtros);
+      for (const p of v) {
+        L.circleMarker([p.lat, p.lon], { radius: 5, color: '#fff', weight: 1.5, fillColor: t.color, fillOpacity: 1 })
+          .bindTooltip(`${esc(t.nombre)} · ${esc(p.nombre)}`, { direction: 'top' }).on('click', abrir).addTo(this.capaOtros);
+      }
+    }
+  }
   setInfra(capas, { nombres } = {}) {
     const L = window.L;
     this.infra = capas; this.nombresInfra = !!nombres;

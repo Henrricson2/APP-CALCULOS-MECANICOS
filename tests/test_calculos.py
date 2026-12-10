@@ -772,3 +772,85 @@ def test_exportar_at():
     assert {"Torres", "Árbol de cargas", "Cable de guarda"} <= set(openpyxl.load_workbook(io.BytesIO(b)).sheetnames)
     d, _, _ = motor.exportar({"proyecto": pr, "apoyos": ap}, "dxf")
     assert b"CABLE_GUARDA" in d and b"TORRES" in d
+
+
+# ------------------------------------------------------------------ red de varios tramos (v3.5)
+def _cond(nombre):
+    from dataclasses import asdict
+    from calculos_mecanicos.config import BIBLIOTECA_CONDUCTORES
+    return asdict(BIBLIOTECA_CONDUCTORES[nombre])
+
+
+def _red(tipo="MT"):
+    ppal = [{"id": "A1", "nombre": "E1", "lat": 2.9273, "lon": -75.2819, "z": 440, "tipo": "R", "poste_altura": 12, "poste_rotura": 750},
+            {"id": "A2", "nombre": "E2", "lat": 2.9281, "lon": -75.2819, "z": 441, "tipo": "S", "poste_altura": 12, "poste_rotura": 1050},
+            {"id": "A3", "nombre": "E3", "lat": 2.9289, "lon": -75.2819, "z": 442, "tipo": "R", "poste_altura": 12, "poste_rotura": 750}]
+    der = [dict(ppal[1], id="B1", deriva={"tramo": "T1", "apoyo": "A2"}),
+           {"id": "B2", "nombre": "D1-001", "lat": 2.9281, "lon": -75.2810, "z": 443, "tipo": "S", "poste_altura": 12, "poste_rotura": 510},
+           {"id": "B3", "nombre": "D1-002", "lat": 2.9281, "lon": -75.2801, "z": 444, "tipo": "R", "poste_altura": 12, "poste_rotura": 750}]
+    otra = [{"id": "C1", "nombre": "R2-001", "lat": 2.9400, "lon": -75.2700, "z": 450, "tipo": "R", "poste_altura": 12, "poste_rotura": 750},
+            {"id": "C2", "nombre": "R2-002", "lat": 2.9408, "lon": -75.2700, "z": 452, "tipo": "R", "poste_altura": 12, "poste_rotura": 750}]
+    proyecto = {}
+    if tipo == "AT":
+        for a in ppal + der + otra:
+            a.pop("poste_altura"); a.pop("poste_rotura")
+        proyecto = {"tipo_linea": "AT", "at": {"nivel": "115", "serie": "sencillo"}}
+        ppal[1]["torre"] = "C3"
+        der[0]["torre"] = "C3"
+    return {"proyecto": proyecto, "tramos": [
+        {"id": "T1", "nombre": "Principal", "apoyos": ppal},
+        {"id": "T2", "nombre": "Ramal 1", "apoyos": der, "deriva": {"tramo": "T1", "apoyo": "A2"},
+         "conductor": _cond("2 ACSR SPARROW 6/1") if tipo == "MT" else None},
+        {"id": "T3", "nombre": "Red 2", "apoyos": otra},
+        {"id": "T4", "nombre": "Vacío", "apoyos": [ppal[0]]}]}
+
+
+def _filas(t):
+    return [dict(zip(t["columnas"], f)) for f in t["filas"]]
+
+
+def test_red_derivacion_suma_cargas_en_poste_compartido():
+    from calculos_mecanicos import motor
+    r = motor.calcular(_red())
+    assert r["ok"] and r["red"] and [t["id"] for t in r["tramos"]] == ["T1", "T2", "T3", "T4"]
+    t1, t2, t3, t4 = r["tramos"]
+    assert t1["ok"] and t2["ok"] and t3["ok"] and not t4["ok"]
+    solo = motor.calcular({"proyecto": {}, "apoyos": _red()["tramos"][0]["apoyos"]})
+    tiro = lambda res, i: _filas(res["postes"])[i]["Tiro conductores TMAX (kgf)"]
+    # E2 en recta sola no tiene tiro; con la derivación recibe su tiro terminal (n·H del ramal)
+    assert tiro(solo, 1) == pytest.approx(0, abs=0.5) and tiro(t1, 1) > 100
+    assert tiro(t1, 1) == pytest.approx(_filas(t2["postes"])[0]["Tiro conductores TMAX (kgf)"], rel=1e-6)
+    assert "Ramal 1 (derivación)" in _filas(t1["postes"])[1]["Circuitos"]
+    assert any("sale la derivación «Ramal 1»" in a for a in t1["advertencias"])
+    assert t3["resumen"]["Número de vanos"] == 1
+    assert t2["resumen"]["Conductor"].startswith("2 ACSR SPARROW") and t1["resumen"]["Conductor"] != t2["resumen"]["Conductor"]
+    # sin enlace (apoyo de arranque borrado): aviso y sin sumar
+    p = _red(); p["tramos"][1]["deriva"]["apoyo"] = "NO-EXISTE"
+    r2 = motor.calcular(p)
+    assert any("ya no existe" in a for a in r2["tramos"][1]["advertencias"])
+
+
+def test_red_alta_tension_suma_en_torre():
+    from calculos_mecanicos import motor
+    r = motor.calcular(_red("AT"))
+    assert r["ok"], r
+    t1 = r["tramos"][0]
+    c = _filas(t1["at"]["cargas"])[1]
+    assert c["Otros tramos"].startswith("Ramal 1") and c["Otros tramos L (kgf)"] > 0
+    assert c["Total longitudinal normal (kgf)"] >= c["Otros tramos L (kgf)"]
+
+
+def test_red_exporta_un_archivo_con_todos_los_tramos(tmp_path):
+    import io
+    from calculos_mecanicos import motor
+    p = _red(); p["tramos"].pop()   # sin el tramo vacío
+    for fmt in ("xlsx", "pdf", "dxf", "kml", "html"):
+        datos, nombre, _ = motor.exportar(p, fmt)
+        assert len(datos) > 500, fmt
+    x = pd.read_excel(io.BytesIO(motor.exportar(p, "xlsx")[0]), sheet_name=None)
+    assert list(x["Red"]["Tramo"]) == ["Principal", "Ramal 1", "Red 2"]
+    assert set(x["Vanos"]["Tramo"]) == {"Principal", "Ramal 1", "Red 2"}
+    kml = motor.exportar(p, "kml")[0].decode()
+    assert kml.count("<LineString>") == 3 and "Ramal 1" in kml
+    dxf = motor.exportar(p, "dxf")[0].decode("cp1252", "replace")
+    assert "Principal" in dxf and "Ramal 1" in dxf and "Red 2" in dxf
