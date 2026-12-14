@@ -483,3 +483,6 @@ tr.row-compartida input:disabled, tr.row-compartida select:disabled { color: var
 @media (max-width: 760px) { .circ-cuerpo, .circ-asis { grid-template-columns: 1fr; } }
 .switch-linea { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
 .circ-card .section-head .actions { display: flex; gap: 10px; align-items: center; }
+
+/* el atributo hidden siempre oculta (algunas clases ponen display y lo anulaban) */
+[hidden] { display: none !important; }
