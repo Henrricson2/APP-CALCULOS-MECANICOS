@@ -555,6 +555,42 @@ export function instalarGeo(C) {
     return S.tramos.filter((t) => t.id !== S.tramoId && (t.apoyos || []).length).map((t) => ({ id: t.id, nombre: t.nombre, color: colorTramo(S, t), postes: t.apoyos }));
   }
 
+  // poste de la tabla: lista desplegable del catálogo; la rotura y el peso se llenan solos
+  function indicePoste(a) {
+    return (S.catPostes || []).findIndex((c) => Math.abs(c.altura - (+a.poste_altura)) < 0.01 && Math.abs(c.rotura - (+a.poste_rotura)) < 0.5);
+  }
+  function selectPoste(a) {
+    const k = a.poste_altura ? indicePoste(a) : -2;
+    const propio = a.poste_altura && k < 0;
+    return `<select class="sel-poste" data-poste title="Elija el poste: la rotura y el peso se ponen solos">
+      <option value="" ${k === -2 ? 'selected' : ''}>—</option>
+      ${(S.catPostes || []).map((p, j) => `<option value="${j}" ${j === k ? 'selected' : ''}>${h(p.altura)} m · ${h(p.rotura)}</option>`).join('')}
+      ${propio ? `<option value="propio" selected>${h(a.poste_altura)} m · ${a.poste_rotura ? `${h(a.poste_rotura)} (otro)` : 'elija rotura'}</option>` : ''}
+      <option value="otro">Otro…</option></select>`;
+  }
+  function posteOtro(i) {
+    const a = S.apoyos[i];
+    const m = modal(`Poste de ${a.nombre}`, `<p class="small muted">Para un poste que no está en la lista.</p><div class="form-grid cols-3">
+      <label class="field-group"><span class="field-label">Altura (m)</span><input class="input" id="po-l" inputmode="decimal" value="${h(a.poste_altura ?? '')}"></label>
+      <label class="field-group"><span class="field-label">Rotura (kgf)</span><input class="input" id="po-r" inputmode="decimal" value="${h(a.poste_rotura ?? '')}"></label>
+      <label class="field-group"><span class="field-label">Peso (kg)</span><input class="input" id="po-p" inputmode="decimal" value="${h(a.poste_peso ?? '')}" placeholder="opcional"></label></div>`,
+    '<button class="btn" data-x>Cancelar</button><button class="btn btn-primary" data-ok>Guardar</button>');
+    $('[data-x]', m.root).onclick = () => { m.cerrar(); pintarTabla(); };
+    $('[data-ok]', m.root).onclick = () => {
+      const L = num($('#po-l', m.root).value), Rr = num($('#po-r', m.root).value), P = num($('#po-p', m.root).value);
+      if (!(L > 0) || !(Rr > 0)) return toast('Escriba la altura y la rotura del poste.', 'warn');
+      m.cerrar();
+      cambiar(() => Object.assign(S.apoyos[i], { poste_altura: L, poste_rotura: Rr, poste_peso: P > 0 ? P : null }), 'poste');
+    };
+  }
+  function elegirPoste(i, v) {
+    if (v === 'otro') return posteOtro(i);
+    if (v === 'propio') return;
+    const c = v === '' ? null : (S.catPostes || [])[+v];
+    cambiar(() => Object.assign(S.apoyos[i], c ? { poste_altura: c.altura, poste_rotura: c.rotura, poste_peso: c.peso ?? null }
+      : { poste_altura: null, poste_rotura: null, poste_peso: null }), 'poste');
+    if (c) toast(`${S.apoyos[i].nombre}: poste ${c.altura} m · rotura ${c.rotura} kgf · peso ${c.peso ?? '—'} kg.`, 'success');
+  }
   function pesoCat(a) {
     const p = (S.catPostes || []).find((c) => Math.abs(c.altura - (+a.poste_altura)) < 0.01 && Math.abs(c.rotura - (+a.poste_rotura)) < 0.5);
     return p ? p.peso : null;
@@ -693,9 +729,9 @@ export function instalarGeo(C) {
         <td><select data-k="pata" ${t && !t.patas ? 'disabled' : ''}>${opcionesPata(S, a.torre || fb?.cod, a.pata || 0)}</select></td>
         <td class="num muted small" title="Fase más baja de la torre + pata (gobierna la distancia al terreno)">${fb ? (fb.auto ? `<i>${nf(fb.valor, 2)}</i>` : nf(fb.valor, 2)) : '—'}</td>
         <td><select data-k="tipo" title="En «Auto», Ret. en tangente da una torre de retención (anticascada)"><option value="S" ${a.tipo !== 'R' ? 'selected' : ''}>Susp.</option><option value="R" ${a.tipo === 'R' ? 'selected' : ''}>Ret.</option></select></td>`; })() : `
-        <td><input data-k="poste_altura" inputmode="decimal" placeholder="—" value="${h(a.poste_altura ?? '')}"></td>
-        <td><input data-k="poste_rotura" inputmode="decimal" placeholder="—" value="${h(a.poste_rotura ?? '')}"></td>
-        <td><input data-k="poste_peso" inputmode="decimal" placeholder="${h(pesoCat(a) ?? '—')}" value="${h(a.poste_peso ?? '')}" title="Vacío = peso de catálogo"></td>
+        <td>${selectPoste(a)}</td>
+        <td class="num" title="Carga de rotura del poste elegido">${a.poste_rotura != null ? h(nf(a.poste_rotura, 0)) : '<span class="muted">—</span>'}</td>
+        <td class="num" title="${a.poste_peso != null ? 'Peso del poste' : 'Peso de catálogo'}">${a.poste_peso != null ? h(nf(a.poste_peso, 0)) : (pesoCat(a) != null ? `<span class="muted">${h(nf(pesoCat(a), 0))}</span>` : '<span class="muted">—</span>')}</td>
         <td class="num muted small" title="Conductor más bajo = poste − empotramiento − ${a.bajo_cima_m != null ? `${a.bajo_cima_m} m (estructura ${a.estructura})` : `${S.proyecto.criterios.amarre_bajo_cima_m ?? 0.7} m`}">${a.poste_altura ? nf(amarreDePoste(+a.poste_altura, a), 2) : (a.altura != null ? `<i>${nf(a.altura, 2)}</i>` : '—')}</td>
         <td><select data-k="tipo"><option value="S" ${a.tipo !== 'R' ? 'selected' : ''}>Susp.</option><option value="R" ${a.tipo === 'R' ? 'selected' : ''}>Ret.</option></select></td>
         <td><button class="eh-btn ${a.estructura ? 'con' : ''}" data-a="eh" title="${h(a.estructura ? `${a.estructura}${S.proyecto.guarda?.activo && a.guarda_eh === false ? ' · NO trae cable de guarda: se supone bayoneta' : ''} · clic para cambiar` : 'Elegir la estructura normalizada de Electrohuila')}">${a.estructura ? h(String(a.estructura).replace(/^EH[-–\s]*/i, '')) : 'Elegir…'}${S.proyecto.guarda?.activo && a.estructura && a.guarda_eh === false ? ' ⚠' : ''}</button></td>
@@ -703,9 +739,10 @@ export function instalarGeo(C) {
         ${circs.length ? celdaCirc(i) : ''}`}<td class="num muted small">${vano}</td>
         <td class="dm-acc">${a.compartida ? `<button class="del" data-tramo="${h(a.compartida.tramo)}" title="Abrir «${h(a.compartida.nombre)}», donde se edita este poste">🔗 ${h(a.compartida.nombre)}</button>` : `<button class="del" data-a="deriv" title="Nueva derivación (ramal) desde esta estructura">↳</button><button class="del" data-a="sube" title="Mover antes" ${i === 0 || S.apoyos[i - 1]?.compartida ? 'disabled' : ''}>↑</button>`}${a.compartida ? '' : `<button class="del" data-a="baja" title="Mover después" ${i === n - 1 ? 'disabled' : ''}>↓</button><button class="del" data-a="bloq" title="${a.bloqueado ? 'Desbloquear' : 'Bloquear coordenadas'}">${a.bloqueado ? '🔒' : '🔓'}</button><button class="del" data-a="del" title="Eliminar" ${bl}>✕</button>${a.pos_original ? '<button class="del" data-a="rest" title="Volver a la posición original (antes de moverla en el mapa)">↺</button>' : ''}`}</td></tr>`;
     }).join('');
-    el.innerHTML = `<div class="table-wrap dm-tabla-wrap"><table class="grid-edit"><thead><tr><th>#</th><th>${AT ? 'Torre N.º' : 'NO. CIRCUITO'}</th><th>Latitud</th><th>Longitud</th><th>Cota Z (m)</th>${AT ? `<th title="Torre del catálogo ${h(nivelAT(S))} kV («Auto» = por el ángulo de deflexión)">Torre</th><th title="Pata de extensión">Pata</th><th title="Fase más baja + pata">Fase baja (m)</th><th>Tipo</th>` : `<th title="Altura total del poste">Poste (m)</th><th title="Carga de rotura del poste">Rotura (kgf)</th><th>Peso (kg)</th><th title="Calculada desde el poste">Amarre (m)</th><th>Tipo</th><th title="Estructura normalizada de Electrohuila">Estructura EH</th><th>Templetes</th>${circs.length ? '<th title="Circuitos que lleva la estructura (Parámetros → Circuitos)">Circ.</th>' : ''}`}<th>Vano (m)</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>`;
+    el.innerHTML = `<div class="table-wrap dm-tabla-wrap"><table class="grid-edit"><thead><tr><th>#</th><th>${AT ? 'Torre N.º' : 'NO. CIRCUITO'}</th><th>Latitud</th><th>Longitud</th><th>Cota Z (m)</th>${AT ? `<th title="Torre del catálogo ${h(nivelAT(S))} kV («Auto» = por el ángulo de deflexión)">Torre</th><th title="Pata de extensión">Pata</th><th title="Fase más baja + pata">Fase baja (m)</th><th>Tipo</th>` : `<th title="Elija el poste de la lista: altura · rotura">Poste (m · kgf)</th><th title="Carga de rotura del poste">Rotura (kgf)</th><th>Peso (kg)</th><th title="Calculada desde el poste">Amarre (m)</th><th>Tipo</th><th title="Estructura normalizada de Electrohuila">Estructura EH</th><th>Templetes</th>${circs.length ? '<th title="Circuitos que lleva la estructura (Parámetros → Circuitos)">Circ.</th>' : ''}`}<th>Vano (m)</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>`;
     // poste de arranque de una derivación: se edita en su tramo de origen (aquí solo la estructura EH propia)
-    $$('tr.row-compartida [data-k], tr.row-compartida [data-a="torre"], tr.row-compartida [data-a="tpl"]', el).forEach((x) => { x.disabled = true; });
+    $$('tr.row-compartida [data-k], tr.row-compartida [data-poste], tr.row-compartida [data-a="torre"], tr.row-compartida [data-a="tpl"]', el).forEach((x) => { x.disabled = true; });
+    $$('select[data-poste]', el).forEach((sel) => sel.addEventListener('change', () => elegirPoste(+sel.closest('tr').dataset.i, sel.value)));
     $$('[data-tramo]', el).forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); C.cambiarTramo(b.dataset.tramo); });
     $$('input[data-k], select[data-k]', el).forEach((inp) => inp.addEventListener('change', () => editarCampo(+inp.closest('tr').dataset.i, inp.dataset.k, inp.value)));
     $$('tbody tr', el).forEach((tr) => tr.addEventListener('focusin', () => seleccionar(+tr.dataset.i, true, false)));

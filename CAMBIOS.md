@@ -1,5 +1,10 @@
 # Cambios
 
+## Versión 3.7.2 (2026-12-14)
+
+- **Tabla de estructuras: el poste se elige de una lista desplegable** (altura · rotura del catálogo) y la
+  **rotura y el peso se ponen solos**. «Otro…» abre un cuadro para un poste que no está en la lista.
+
 ## Versión 3.7.1 (2026-12-14)
 
 - **Resumen: botón «＋ Agregar poste»** arriba, junto a Ver perfil. Activa el modo y baja al perfil. Cada clic
