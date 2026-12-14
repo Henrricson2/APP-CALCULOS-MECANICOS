@@ -1,5 +1,11 @@
 # Cambios
 
+## Versión 3.7.1 (2026-12-14)
+
+- **Resumen: botón «＋ Agregar poste»** arriba, junto a Ver perfil. Activa el modo y baja al perfil. Cada clic
+  entre dos estructuras agrega un poste en ese punto y recalcula; se pueden agregar varios seguidos.
+- **Nuevo proyecto:** «Serie de torres» solo aparece en alta tensión (en media tensión se mostraba aunque no aplica).
+
 ## Versión 3.7.0 (2026-12-10)
 
 - **Cable de guarda opcional en media tensión.** Se activa con la casilla «Cable de guarda» en Estructuras y mapa

@@ -1,7 +1,7 @@
 // App Cálculos Mecánicos MT — interfaz PWA (PC, web y celular).
 import { detectarMotor } from './motor.js?v=22';
 import { dibujarPerfil, paginas, paginasEscala, perfilInteractivo, abscisaK, COLORES_CIRCUITOS } from './perfil.js?v=18';
-import { instalarGeo } from './geo-ui.js?v=37';
+import { instalarGeo } from './geo-ui.js?v=38';
 import { generarKML3D } from './earth3d.js?v=3';
 import { generarDXF, generarBibliotecaDXF } from './cad.js?v=3';
 import { visorProyecto } from './visor3d.js?v=2';
@@ -466,10 +466,10 @@ function sinResultado() {
 }
 // ---- colocar postes sobre el perfil (Resumen y Perfil)
 function botonColocar() {
-  return `<button class="btn btn-small ${S.colocando ? 'btn-primary' : 'btn-soft'}" id="btn-colocar" title="Toque el perfil entre dos estructuras para agregar un poste en ese punto">${S.colocando ? '✓ Terminar de colocar' : '＋ Colocar poste en el perfil'}</button>`;
+  return `<button class="btn btn-small ${S.colocando ? 'btn-primary' : 'btn-soft'}" id="btn-colocar" title="Toque el perfil entre dos estructuras para agregar un poste en ese punto">${S.colocando ? '✓ Terminar de agregar' : '＋ Agregar poste en el perfil'}</button>`;
 }
 function avisoColocar() {
-  return S.colocando ? '<ul class="adv-list" style="margin:0 0 10px"><li class="info">ⓘ <span>Mueva el cursor sobre el perfil: la guía roja muestra la abscisa y la cota del terreno. <b>Haga clic</b> entre dos estructuras para colocar un poste ahí (queda de suspensión, con el poste de su vecino; ajústelo en Estructuras y mapa). Ctrl+Z deshace.</span></li></ul>' : '';
+  return S.colocando ? '<ul class="adv-list" style="margin:0 0 10px"><li class="info">ⓘ <span><b>Agregar postes:</b> mueva el cursor sobre el perfil (la guía roja muestra la abscisa y la cota del terreno) y <b>haga clic</b> entre dos estructuras para colocar un poste ahí. Puede agregar varios seguidos (queda de suspensión, con el poste de su vecino; ajústelo en Estructuras y mapa). Ctrl+Z deshace.</span></li></ul>' : '';
 }
 function enlazarColocar(vc) {
   const b = $('#btn-colocar', vc); if (!b) return;
@@ -503,6 +503,10 @@ const ACCIONES = {
   'ir-adv': () => ir('advertencias'),
   'ir-param': () => ir('parametros'),
   'at-ajustar': () => ajustarAlturasAT(),
+  'agregar-poste': () => {   // Resumen: activa el modo y lleva al perfil
+    S.colocando = !S.colocando; ir(S.vista, true);
+    if (S.colocando) setTimeout(() => $('#perfil-mini')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+  },
   plantilla: async () => { try { cargando('Generando plantilla…'); await asegurarMotor(); const { blob, nombre } = await S.motor.plantilla(); cargando(''); descargar(blob, nombre); } catch (e) { cargando(''); toast(e.message, 'error'); } },
   'guardar-proyecto': guardarProyecto,
   kml3d: () => exportar3D(),
@@ -711,7 +715,7 @@ const VISTAS = {
     const nNo = s['Vanos que no cumplen distancia'], nAr = s['Apoyos con arrancamiento'];
     const claveTotal = Object.keys(s).find((k) => k.startsWith('Conductor total'));
     return `${avisoDesactualizado()}<div class="page-head"><div><h1>${h(S.proyecto.nombre)}${hayRed(S) ? ` <span class="small muted">· ${h(tramoActivo(S).nombre)}</span>` : ''}</h1><p>${h(s['Conductor'])} · modo <b>${h(s['Modo de flecha'])}</b> · ${s['Secciones de tendido']} sección(es) de tendido</p></div>
-      <div class="actions">${r.at ? '<button class="btn btn-primary" data-act="at-ajustar" title="Sube patas y cuerpos de torre donde no se cumple la distancia al terreno">⇧ Ajustar alturas de torres</button>' : ''}<button class="btn" data-act="ir-perfil">⌒ Ver perfil</button><button class="btn btn-navy" data-act="xlsx">⇩ Excel</button><button class="btn btn-navy" data-act="pdf">⇩ PDF</button><button class="btn btn-navy" data-act="dxf">⇩ DXF</button></div></div>
+      <div class="actions">${r.at ? '<button class="btn btn-primary" data-act="at-ajustar" title="Sube patas y cuerpos de torre donde no se cumple la distancia al terreno">⇧ Ajustar alturas de torres</button>' : ''}<button class="btn ${S.colocando ? 'btn-primary' : ''}" data-act="agregar-poste" title="Agregar postes tocando el perfil de abajo, entre dos estructuras">${S.colocando ? '✓ Terminar de agregar' : '＋ Agregar poste'}</button><button class="btn" data-act="ir-perfil">⌒ Ver perfil</button><button class="btn btn-navy" data-act="xlsx">⇩ Excel</button><button class="btn btn-navy" data-act="pdf">⇩ PDF</button><button class="btn btn-navy" data-act="dxf">⇩ DXF</button></div></div>
     ${tarjetaRed()}<div class="grid grid-4">
       <div class="card stat"><span class="stat-label">Apoyos / vanos</span><span class="stat-value">${s['Número de apoyos']} / ${s['Número de vanos']}</span><span class="stat-note">${s['Secciones de tendido']} secciones de tendido</span></div>
       <div class="card stat"><span class="stat-label">Longitud horizontal</span><span class="stat-value">${nf(s['Longitud horizontal (m)'], 1)}<small>m</small></span><span class="stat-note">Conductor por fase: ${nf(s['Longitud de conductor por fase (m)'], 1)} m</span></div>

@@ -224,7 +224,9 @@ export function instalarGeo(C) {
       <p class="small muted full" style="margin:0">El proyecto nuevo empieza sin estructuras ni cálculo. El proyecto actual queda guardado con todo lo suyo.</p></div>`,
     '<button class="btn" data-x>Cancelar</button><button class="btn btn-primary" data-ok>Crear proyecto</button>');
     $('[data-x]', m.root).onclick = m.cerrar;
-    $('#np-tipo').onchange = () => { $('#np-serie-g').hidden = !$('#np-tipo').value.startsWith('AT'); };
+    // la serie de torres solo aplica a alta tensión
+    const verSerie = () => { const g = $('#np-serie-g'), at = $('#np-tipo').value.startsWith('AT'); g.hidden = !at; g.style.display = at ? '' : 'none'; };
+    $('#np-tipo').onchange = verSerie; verSerie();
     $('[data-ok]', m.root).onclick = async () => {
       const nombre = $('#np-nombre').value.trim(); if (!nombre) return toast('Escriba un nombre.', 'warn');
       const tipo = $('#np-tipo').value, serie = $('#np-serie').value;
