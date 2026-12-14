@@ -486,3 +486,4 @@ tr.row-compartida input:disabled, tr.row-compartida select:disabled { color: var
 
 /* el atributo hidden siempre oculta (algunas clases ponen display y lo anulaban) */
 [hidden] { display: none !important; }
+#dm-tabla .grid-edit select.sel-poste { min-width: 128px; border-color: var(--border); background: #fff; }
