@@ -136,7 +136,7 @@ def _terreno_por_estructuras(terreno, apoyos):
 
 
 _CAMPOS_ESTRUCTURA = ("poste_altura", "poste_rotura", "poste_peso", "templetes", "estructura", "bajo_cima_m", "cargas_externas",
-                      "guarda_cima_m", "fase_alta_cima_m")
+                      "guarda_cima_m", "fase_alta_cima_m", "n_postes", "estructura2", "bajo_cima2_m")
 
 
 def _datos_payload(payload: dict, proyecto: Proyecto):

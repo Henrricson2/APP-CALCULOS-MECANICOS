@@ -6,7 +6,7 @@ import { tarjetaCircuitosPoste, enlazarCircuitosPoste } from './circuitos-ui.js?
 import { iniciarTramos, tramoActivo, tramoPorId, hayRed, activar, volcar, sincronizar, colorTramo, derivacionesDe, nuevoIdTramo, circTramo, circDe, ponerCirc } from './tramos.js?v=2';
 import { esAT, nivelAT, opcionesTorre, opcionesPata, torreAT, faseBajaAT, aplicarAT, catalogoAT, abrirSelectorAT, imgTorre, torreAutoJS } from './at-ui.js?v=3';
 import { leerCapa, leerVisibilidad, guardarVisibilidad, borrarVisibilidad } from './capas-kml.js?v=1';
-import { cargarCatalogo, abrirSelector, deflexion, geometriaGuardaEH } from './estructuras-eh.js?v=7';
+import { cargarCatalogo, abrirSelector, deflexion, geometriaGuardaEH } from './estructuras-eh.js?v=8';
 import { rpcLigero } from './geo-ligero.js?v=2';
 import { analizar as analizarCurvas, evaluar as evaluarTopo, sistemasCurvas } from './curvas.js?v=3';
 
@@ -674,7 +674,7 @@ export function instalarGeo(C) {
     abrirSelector(C, i, {
       onElegir: (e, todas) => cambiar(() => {
         const poner = (a) => {
-          if (!e) { Object.assign(a, { estructura: null, estructura_id: null, bajo_cima_m: null, cadena_m: null, guarda_eh: null, guarda_cima_m: null, fase_alta_cima_m: null, n_guardas_eh: null }); return; }
+          if (!e) { Object.assign(a, { estructura: null, estructura_id: null, bajo_cima_m: null, cadena_m: null, guarda_eh: null, guarda_cima_m: null, fase_alta_cima_m: null, n_guardas_eh: null, n_postes: null, funcion_eh: null, estructura2: null, estructura2_id: null, bajo_cima2_m: null }); return; }
           Object.assign(a, geometriaGuardaEH(e)); // cable de guarda y fase más alta de la lámina
           a.estructura = e.codigo; a.estructura_id = e.id;
           if (e.tipo) a.tipo = e.tipo;
@@ -685,8 +685,23 @@ export function instalarGeo(C) {
         poner(S.apoyos[i]);
         let n = 1;
         if (e && todas) S.apoyos.forEach((a, k) => { if (k !== i && !a.estructura) { poner(a); n++; } });
-        toast(e ? `${e.codigo} asignada a ${n} estructura(s)${e.tipo ? ` · tipo ${e.tipo === 'R' ? 'retención' : 'suspensión'}` : ''}.` : 'Estructura quitada.', 'success');
+        const np = e ? Math.max((e.geometria?.postes || []).length, 1) : 1;
+        toast(e ? `${e.codigo} asignada a ${n} estructura(s)${e.tipo ? ` · tipo ${e.tipo === 'R' ? 'retención' : 'suspensión'}` : ''}${np > 1 ? ` · lleva ${np} postes (en ${np === 2 ? 'H' : 'triple'}): se calcula con los ${np}` : ''}${e.funcion === 'Terminal' ? ' · para una retención con dos terminales use «＋ 2.ª terminal»' : ''}.` : 'Estructura quitada.', 'success');
       }, 'estructura EH'),
+    });
+  }
+  // retención armada con DOS estructuras terminales (una por cada lado del poste)
+  async function elegirSegunda(i) {
+    await cargarCatalogo();
+    const a0 = S.apoyos[i];
+    abrirSelector(C, i, {
+      funcion: 'Terminal', titulo: `Segunda estructura terminal · ${a0.nombre}`,
+      onElegir: (e) => cambiar(() => {
+        const a = S.apoyos[i];
+        if (!e) { Object.assign(a, { estructura2: null, estructura2_id: null, bajo_cima2_m: null }); return toast('Segunda terminal quitada.', 'success'); }
+        Object.assign(a, { estructura2: e.codigo, estructura2_id: e.id, bajo_cima2_m: e.geometria ? e.geometria.bajo_cima_m : null, tipo: 'R' });
+        toast(`${a.nombre}: retención con dos terminales (${a.estructura} + ${e.codigo}). Cada lado se amarra en su terminal y corta la sección de tendido.`, 'success');
+      }, 'segunda terminal'),
     });
   }
   // Torre de alta tensión para la estructura i (buscador con imágenes de los planos de familias)
@@ -801,12 +816,12 @@ export function instalarGeo(C) {
         <td><select data-k="pata" ${t && !t.patas ? 'disabled' : ''}>${opcionesPata(S, a.torre || fb?.cod, a.pata || 0)}</select></td>
         <td class="num muted small" title="Fase más baja de la torre + pata (gobierna la distancia al terreno)">${fb ? (fb.auto ? `<i>${nf(fb.valor, 2)}</i>` : nf(fb.valor, 2)) : '—'}</td>
         <td><select data-k="tipo" title="En «Auto», Ret. en tangente da una torre de retención (anticascada)"><option value="S" ${a.tipo !== 'R' ? 'selected' : ''}>Susp.</option><option value="R" ${a.tipo === 'R' ? 'selected' : ''}>Ret.</option></select></td>`; })() : `
-        <td>${selectPoste(a)}</td>
-        <td class="num" title="Carga de rotura del poste elegido">${a.poste_rotura != null ? h(nf(a.poste_rotura, 0)) : '<span class="muted">—</span>'}</td>
+        <td><div class="poste-cel">${selectPoste(a)}${(+a.n_postes || 1) > 1 ? `<span class="badge badge-blue" title="La estructura ${h(a.estructura || '')} lleva ${a.n_postes} postes (${a.n_postes === 2 ? 'en H' : 'triple'}): la carga de trabajo es ${a.n_postes} × la del poste">×${a.n_postes}</span>` : ''}</div></td>
+        <td class="num" title="Carga de rotura del poste elegido${(+a.n_postes || 1) > 1 ? ` (la estructura lleva ${a.n_postes} postes)` : ''}">${a.poste_rotura != null ? `${(+a.n_postes || 1) > 1 ? `${a.n_postes} × ` : ''}${h(nf(a.poste_rotura, 0))}` : '<span class="muted">—</span>'}</td>
         <td class="num" title="${a.poste_peso != null ? 'Peso del poste' : 'Peso de catálogo'}">${a.poste_peso != null ? h(nf(a.poste_peso, 0)) : (pesoCat(a) != null ? `<span class="muted">${h(nf(pesoCat(a), 0))}</span>` : '<span class="muted">—</span>')}</td>
         <td class="num muted small" title="Conductor más bajo = poste − empotramiento − ${a.bajo_cima_m != null ? `${a.bajo_cima_m} m (estructura ${a.estructura})` : `${S.proyecto.criterios.amarre_bajo_cima_m ?? 0.7} m`}">${a.poste_altura ? nf(amarreDePoste(+a.poste_altura, a), 2) : (a.altura != null ? `<i>${nf(a.altura, 2)}</i>` : '—')}</td>
         <td><select data-k="tipo"><option value="S" ${a.tipo !== 'R' ? 'selected' : ''}>Susp.</option><option value="R" ${a.tipo === 'R' ? 'selected' : ''}>Ret.</option></select></td>
-        <td><button class="eh-btn ${a.estructura ? 'con' : ''}" data-a="eh" title="${h(a.estructura ? `${a.estructura}${S.proyecto.guarda?.activo && a.guarda_eh === false ? ' · NO trae cable de guarda: se supone bayoneta' : ''} · clic para cambiar` : 'Elegir la estructura normalizada de Electrohuila')}">${a.estructura ? h(String(a.estructura).replace(/^EH[-–\s]*/i, '')) : 'Elegir…'}${S.proyecto.guarda?.activo && a.estructura && a.guarda_eh === false ? ' ⚠' : ''}</button></td>
+        <td><button class="eh-btn ${a.estructura ? 'con' : ''}" data-a="eh" title="${h(a.estructura ? `${a.estructura}${S.proyecto.guarda?.activo && a.guarda_eh === false ? ' · NO trae cable de guarda: se supone bayoneta' : ''} · clic para cambiar` : 'Elegir la estructura normalizada de Electrohuila')}">${a.estructura ? h(String(a.estructura).replace(/^EH[-–\s]*/i, '')) : 'Elegir…'}${S.proyecto.guarda?.activo && a.estructura && a.guarda_eh === false ? ' ⚠' : ''}</button>${a.estructura && (a.funcion_eh === 'Terminal' || a.estructura2) ? `<button class="eh-btn eh2 ${a.estructura2 ? 'con' : ''}" data-a="eh2" title="${a.estructura2 ? `Retención con dos terminales: ${h(a.estructura)} + ${h(a.estructura2)} · clic para cambiar o quitar` : 'Agregar una segunda estructura terminal para formar una retención (una terminal por cada lado)'}">${a.estructura2 ? `+ ${h(String(a.estructura2).replace(/^EH[-–\s]*/i, ''))}` : '＋ 2.ª terminal'}</button>` : ''}</td>
         <td><button class="tpl ${(a.templetes || []).length ? 'con' : ''}" data-a="tpl" title="Templetes de esta estructura">${(a.templetes || []).reduce((s, t) => s + (+t.cantidad || 0), 0) ? `⚓ ${(a.templetes || []).reduce((s, t) => s + (+t.cantidad || 0), 0)}` : '＋'}</button></td>
         ${circs.length ? celdaCirc(i) : ''}`}<td class="num muted small">${vano}</td>
         <td class="dm-acc">${a.compartida ? `<button class="del" data-tramo="${h(a.compartida.tramo)}" title="Abrir «${h(a.compartida.nombre)}», donde se edita este poste">🔗 ${h(a.compartida.nombre)}</button>` : `<button class="del" data-a="deriv" title="Nueva derivación (ramal) desde esta estructura">↳</button><button class="del" data-a="sube" title="Mover antes" ${i === 0 || S.apoyos[i - 1]?.compartida ? 'disabled' : ''}>↑</button>`}${a.compartida ? '' : `<button class="del" data-a="baja" title="Mover después" ${i === n - 1 ? 'disabled' : ''}>↓</button><button class="del" data-a="bloq" title="${a.bloqueado ? 'Desbloquear' : 'Bloquear coordenadas'}">${a.bloqueado ? '🔒' : '🔓'}</button><button class="del" data-a="del" title="Eliminar" ${bl}>✕</button>${a.pos_original ? '<button class="del" data-a="rest" title="Volver a la posición original (antes de moverla en el mapa)">↺</button>' : ''}`}</td></tr>`;
@@ -822,6 +837,7 @@ export function instalarGeo(C) {
       const i = +b.closest('tr').dataset.i;
       if (b.dataset.a === 'del') return eliminar(i);
       if (b.dataset.a === 'deriv') return nuevaDerivacion(i);
+      if (b.dataset.a === 'eh2') return elegirSegunda(i);
       if (b.dataset.a === 'tpl') return modalTempletes(i);
       if (b.dataset.a === 'eh') return elegirEstructura(i);
       if (b.dataset.a === 'torre') return elegirTorre(i);
@@ -1198,6 +1214,7 @@ export function instalarGeo(C) {
     $('#dm-pegar', vc).onclick = pegarVarias;
     enlazarInfra(vc);
     $('#dm-borrar-todo', vc).onclick = eliminarTodas;
+    C.completarGeometriaEH?.().then((n) => { if (n) pintarTabla(); }).catch(() => {});   // proyectos anteriores: postes de cada estructura
     enlazarCircuitosPoste(vc, { S, $, $$, h, modal, toast, clon: C.clon, num, marcarCambio: C.marcarCambio, completarGeometriaEH: C.completarGeometriaEH, alTerminar: () => C.ir('datos', true) });
     $('#tr-nuevo', vc).onclick = nuevoTramo; $('#tr-deriv', vc).onclick = () => nuevaDerivacion();
     if ($('#tr-editar', vc)) { $('#tr-editar', vc).onclick = editarTramo; $('#tr-quitar', vc).onclick = quitarTramo; }
