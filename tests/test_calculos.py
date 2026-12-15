@@ -906,3 +906,28 @@ def test_mt_cable_de_guarda_opcional_segun_estructura():
     assert postes[0]["Tiro conductores TMAX (kgf)"] > _filas(sin["postes"])[0]["Tiro conductores TMAX (kgf)"]
     for fmt in ("xlsx", "pdf", "dxf"):
         assert len(motor.exportar({"proyecto": {"guarda": {"activo": True}}, "apoyos": ap}, fmt)[0]) > 1000
+
+
+def test_red_cada_tramo_con_sus_circuitos():
+    """En una línea con dos circuitos, a la derivación se va solo uno; en la línea de origen ese circuito
+    termina en la estructura de la derivación y el otro sigue derecho."""
+    from calculos_mecanicos import motor
+    p = _red()
+    p["tramos"] = p["tramos"][:2]
+    c345 = {"nombre": "Circuito 34,5 kV", "tension_kv": 34.5, "n_fases": 3, "conductor": _cond("4/0 ACSR PENGUIN 6/1"),
+            "bajo_cima_m": 0.7, "desde": "", "hasta": ""}
+    # origen: 13,2 kV principal por toda la línea; 34,5 kV adicional hasta E2 (ahí se deriva y deja la línea)
+    p["tramos"][0]["circ"] = {"conductor": _cond("2/0 ACSR QUAIL (EH-RAA-004)"), "criterios": {"tension_kv": 13.2, "amarre_bajo_cima_m": 1.9,
+                              "nombre_circuito_principal": "Circuito 13,2 kV"}, "circuitos": [dict(c345, hasta="E2", bajo_cima_m=0.7)]}
+    # derivación: solo el de 34,5 kV, como su principal
+    p["tramos"][1]["circ"] = {"conductor": c345["conductor"], "criterios": {"tension_kv": 34.5, "amarre_bajo_cima_m": 0.7,
+                              "nombre_circuito_principal": "Circuito 34,5 kV"}, "circuitos": []}
+    r = motor.calcular(p)
+    assert r["ok"], r
+    t1, t2 = r["tramos"]
+    assert t1["ok"] and t2["ok"], (t1.get("errores"), t2.get("errores"))
+    circ1 = _filas(t1["circuitos"])
+    assert any("34,5" in str(f.get("Circuito")) for f in circ1)
+    assert t2["resumen"]["Conductor"].startswith("4/0 ACSR PENGUIN") and not t2.get("circuitos")
+    postes = _filas(t1["postes"])
+    assert "Circuito 34,5 kV" in postes[1]["Circuitos"] and "Circuito 34,5 kV" not in postes[2]["Circuitos"]

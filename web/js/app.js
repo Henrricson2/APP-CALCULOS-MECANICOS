@@ -1,13 +1,13 @@
 // App Cálculos Mecánicos MT — interfaz PWA (PC, web y celular).
 import { detectarMotor } from './motor.js?v=22';
 import { dibujarPerfil, paginas, paginasEscala, perfilInteractivo, abscisaK, COLORES_CIRCUITOS } from './perfil.js?v=18';
-import { instalarGeo } from './geo-ui.js?v=39';
+import { instalarGeo } from './geo-ui.js?v=40';
 import { generarKML3D } from './earth3d.js?v=3';
 import { generarDXF, generarBibliotecaDXF } from './cad.js?v=3';
 import { visorProyecto } from './visor3d.js?v=2';
 import { cargarCatalogo, geometriaGuardaEH } from './estructuras-eh.js?v=7';
 import { esAT, nivelAT, aplicarAT, aplicarMT, etiquetaTipo, tarjetasParametrosAT, enlazarParametrosAT, tarjetasResumenAT, tabsAT, tablaAT } from './at-ui.js?v=3';
-import { iniciarTramos, tramoActivo, hayRed, activar, volcar, serializarTramos, cargarTramos, totalEstructuras, payloadRed, resumenRed, colorTramo, sincronizar } from './tramos.js?v=1';
+import { circTramo, iniciarTramos, tramoActivo, hayRed, activar, volcar, serializarTramos, cargarTramos, totalEstructuras, payloadRed, resumenRed, colorTramo, sincronizar } from './tramos.js?v=2';
 import { dibujoPoste, abrirAsistenteCircuito, enlazarCircuitosPoste } from './circuitos-ui.js?v=2';
 import { cargarClima, buscarMunicipio, propuesta, aplicarClima, editadas, menosExigente, renombrar, NORMA, MODOS, DELTA_CONDUCTOR } from './clima.js?v=1';
 // celulares y tabletas con navegador antiguo
@@ -108,9 +108,8 @@ function cambiarTramo(id) {
   const t = tramoActivo(S);
   toast(`Tramo «${t.nombre}» abierto${S.resultado ? '' : ' (sin calcular)'}.`);
 }
-function payload() {
-  const c = tramoActivo(S)?.conductor;   // un tramo de la red puede llevar su propio conductor
-  return { proyecto: c ? { ...S.proyecto, conductor: c } : S.proyecto, apoyos: S.apoyos, terreno: S.terreno, origen: S.archivo || 'web' };
+function payload() {   // los circuitos del tramo abierto ya están en S.proyecto
+  return { proyecto: S.proyecto, apoyos: S.apoyos, terreno: S.terreno, origen: S.archivo || 'web' };
 }
 
 // ------------------------------------------------------------------ motor
@@ -449,13 +448,13 @@ function tarjetaRed() {
       : `${t.desactualizado ? '<span class="badge badge-orange">desactualizado</span> ' : ''}${z['Vanos que no cumplen distancia'] ? `<span class="badge badge-red">${z['Vanos que no cumplen distancia']} sin distancia</span>` : '<span class="badge badge-green">cumple</span>'}`;
     return `<tr class="${act ? 'row-actual' : ''}"><td><span class="tramo-dot" style="background:${colorTramo(S, t)}"></span><b>${h(t.nombre)}</b>${act ? ' <span class="small muted">(abierto)</span>' : ''}</td>
       <td class="small">${padre ? `↳ de ${h(padre.nombre)}${arr ? ` en ${h(arr)}` : ''}${t.deriva?.huerfana ? ' <span class="badge badge-red">arranque borrado</span>' : ''}` : 'Independiente'}</td>
-      <td class="num">${(t.apoyos || []).length}</td><td class="small">${h(t.conductor?.nombre || `${S.proyecto.conductor?.nombre || ''} (proyecto)`)}</td>
+      <td class="num">${(t.apoyos || []).length}</td><td class="small">${(() => { const c = circTramo(S, t); return h([`${nf(c.criterios.tension_kv, 1)} kV ${c.conductor?.nombre || ''}`, ...(c.circuitos || []).filter((x) => x.activo !== false).map((x) => `${nf(x.tension_kv, 1)} kV ${x.conductor?.nombre || ''}`)].join(' + ')); })()}</td>
       <td class="num">${r ? nf(z['Longitud horizontal (m)'], 1) : '—'}</td><td class="num">${r ? z['Número de vanos'] : '—'}</td><td>${estado}</td>
       <td>${act ? '' : `<button class="btn btn-small" data-tramo="${h(t.id)}">Abrir</button>`}</td></tr>`;
   }).join('');
   const rs = resumenRed(S);
   return `<div class="card" style="margin-bottom:18px"><div class="section-head"><h2>Red: ${S.tramos.length} tramos</h2><span class="small muted">${rs ? `${nf(rs.longitud_m, 1)} m · ${rs.vanos} vanos · ${rs.no_cumplen} sin distancia · ${rs.advertencias} advertencias` : 'Pulse Calcular: se calculan todos los tramos y se suman las cargas en los postes compartidos.'}</span></div>
-    <div class="table-wrap"><table><thead><tr><th>Tramo</th><th>Arranque</th><th>Estructuras</th><th>Conductor</th><th>Longitud (m)</th><th>Vanos</th><th>Estado</th><th></th></tr></thead><tbody>${filas}</tbody></table></div></div>`;
+    <div class="table-wrap"><table><thead><tr><th>Tramo</th><th>Arranque</th><th>Estructuras</th><th>Circuitos</th><th>Longitud (m)</th><th>Vanos</th><th>Estado</th><th></th></tr></thead><tbody>${filas}</tbody></table></div></div>`;
 }
 function avisoDesactualizado() {
   return S.desactualizado ? `<ul class="adv-list" style="margin-bottom:14px"><li class="info">↻ Cambió los datos o parámetros. Pulse <b>Recalcular</b> para actualizar los resultados.</li></ul>` : '';

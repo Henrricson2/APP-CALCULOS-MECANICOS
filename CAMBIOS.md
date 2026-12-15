@@ -1,5 +1,19 @@
 # Cambios
 
+## Versión 3.8.0 (2026-12-15)
+
+- **Cada tramo de la red tiene sus propios circuitos.** En una línea con varios circuitos, al crear una
+  derivación la app pregunta **qué circuitos se derivan** y, para cada uno, si **sigue también derecho** o **deja
+  la línea ahí**.
+  - Los que no se derivan siguen derecho y la derivación lleva solo los elegidos.
+  - Si un circuito deja la línea, en el tramo de origen termina en esa estructura (terminal). Si era el principal,
+    otro circuito que va por toda la línea pasa a ser el principal, con aviso.
+  - Para que dos circuitos se deriven en sitios distintos, se crea una derivación en cada estructura.
+  - La tarjeta «Circuitos en los postes» y el asistente muestran y editan los circuitos del tramo abierto.
+  - El Resumen de la red muestra los circuitos de cada tramo.
+- Proyectos de versiones anteriores: el tramo abierto conserva sus circuitos; los otros tramos quedan con su
+  circuito principal y su conductor (revise si deben llevar circuitos adicionales).
+
 ## Versión 3.7.2 (2026-12-14)
 
 - **Tabla de estructuras: el poste se elige de una lista desplegable** (altura · rotura del catálogo) y la

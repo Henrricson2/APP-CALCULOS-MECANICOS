@@ -3,7 +3,7 @@
 import { obtenerCotas, FUENTES, muestrasRecorrido, vincenty } from './elevacion.js?v=6';
 import { PlantaSVG, PlantaGoogle, PlantaLeaflet, cargarGoogle, cargarLeaflet } from './mapa.js?v=17';
 import { tarjetaCircuitosPoste, enlazarCircuitosPoste } from './circuitos-ui.js?v=2';
-import { iniciarTramos, tramoActivo, tramoPorId, hayRed, activar, volcar, sincronizar, colorTramo, derivacionesDe, nuevoIdTramo } from './tramos.js?v=1';
+import { iniciarTramos, tramoActivo, tramoPorId, hayRed, activar, volcar, sincronizar, colorTramo, derivacionesDe, nuevoIdTramo, circTramo, circDe, ponerCirc } from './tramos.js?v=2';
 import { esAT, nivelAT, opcionesTorre, opcionesPata, torreAT, faseBajaAT, aplicarAT, catalogoAT, abrirSelectorAT, imgTorre, torreAutoJS } from './at-ui.js?v=3';
 import { leerCapa, leerVisibilidad, guardarVisibilidad, borrarVisibilidad } from './capas-kml.js?v=1';
 import { cargarCatalogo, abrirSelector, deflexion, geometriaGuardaEH } from './estructuras-eh.js?v=7';
@@ -456,11 +456,27 @@ export function instalarGeo(C) {
     return `<div class="card tramos-card"><div class="section-head"><h3>${red ? `Red de ${S.tramos.length} tramos` : 'Tramos de la red'}</h3>
         <div class="actions"><button class="btn btn-small btn-soft" id="tr-deriv" title="Una derivación (ramal) que sale de una estructura de un tramo; el poste de arranque es compartido y suma las cargas de los dos tramos">↳ Derivación</button><button class="btn btn-small btn-soft" id="tr-nuevo" title="Otra línea independiente, en otro sitio, dentro del mismo proyecto">＋ Red nueva</button></div></div>
       ${red ? `<div class="tramos-lista">${chips}</div>
-      <div class="tramo-info small"><span>Abierto: <b>${h(t.nombre)}</b> · ${h(t.conductor?.nombre || `${S.proyecto.conductor?.nombre || ''} (del proyecto)`)}${padre ? ` · arranca en <b>${h(arr?.nombre || '—')}</b> de «${h(padre.nombre)}»` : ''}${t.deriva?.huerfana ? ' · <span style="color:var(--danger)">la estructura de arranque ya no existe</span>' : ''}</span>
+      <div class="tramo-info small"><span>Abierto: <b>${h(t.nombre)}</b> · ${h(resumenCirc(circDe(S.proyecto)))}${padre ? ` · arranca en <b>${h(arr?.nombre || '—')}</b> de «${h(padre.nombre)}»` : ''}${t.deriva?.huerfana ? ' · <span style="color:var(--danger)">la estructura de arranque ya no existe</span>' : ''}</span>
         <span class="actions"><button class="btn btn-small" id="tr-editar">✎ Tramo</button><button class="btn btn-small btn-peligro" id="tr-quitar">🗑 Quitar tramo</button></span></div>`
     : '<p class="small muted" style="margin:0">Una red puede tener <b>derivaciones</b> (ramales que salen de una estructura, como las raíces) y <b>redes independientes</b> en otros sitios. Cada tramo tiene su tabla, su perfil y su cálculo; al calcular se calculan todos y en el poste compartido se suman las cargas.</p>'}</div>`;
   }
-  const conductorOpts = (sel) => `<option value="">Igual al del proyecto (${h(S.proyecto.conductor?.nombre || '')})</option>${Object.keys(S.conductores || {}).map((k) => `<option ${sel === k ? 'selected' : ''}>${h(k)}</option>`).join('')}`;
+  const fmtKv = (v) => (+v).toLocaleString('es-CO', { maximumFractionDigits: 2 });
+  const resumenCirc = (c) => [`${fmtKv(c.criterios.tension_kv)} kV ${c.conductor?.nombre || ''}`, ...(c.circuitos || []).filter((x) => x.activo !== false).map((x) => `${fmtKv(x.tension_kv)} kV ${x.conductor?.nombre || ''}`)].join(' + ');
+  /** Circuitos del tramo `t` presentes en su estructura j: el principal (i = -1) y los adicionales que pasan por ahí. */
+  function circuitosEn(t, j) {
+    const c = circTramo(S, t), noms = (t.apoyos || []).map((a) => String(a.nombre)), n = noms.length;
+    const idx = (v, def) => (v ? (noms.indexOf(String(v)) >= 0 ? noms.indexOf(String(v)) : def) : def);
+    const out = [{ i: -1, nombre: c.criterios.nombre_circuito_principal || 'Circuito 1', kv: +c.criterios.tension_kv, fases: +c.criterios.n_fases || 3,
+      bajo: +(c.criterios.amarre_bajo_cima_m ?? 0.7), conductor: c.conductor, completo: true }];
+    (c.circuitos || []).forEach((x, k) => {
+      if (x.activo === false) return;
+      const i0 = idx(x.desde, 0), i1 = idx(x.hasta, n - 1);
+      if (j >= i0 && j <= i1) out.push({ i: k, nombre: x.nombre, kv: +x.tension_kv, fases: +x.n_fases || 3, bajo: +x.bajo_cima_m, conductor: x.conductor,
+        completo: i0 === 0 && i1 === n - 1, x });
+    });
+    return out;
+  }
+  const conductorOpts = (sel) => `<option value="">Igual al del tramo abierto (${h(S.proyecto.conductor?.nombre || '')})</option>${Object.keys(S.conductores || {}).map((k) => `<option ${sel === k ? 'selected' : ''}>${h(k)}</option>`).join('')}`;
   const conductorDe = (v) => (v && S.conductores?.[v] ? C.clon(S.conductores[v]) : null);
   function crearTramo(datos, primero = null) {
     volcar(S);
@@ -475,13 +491,15 @@ export function instalarGeo(C) {
     const m = modal('Red nueva (independiente)', `<p class="small muted">Otra línea del mismo proyecto en otro sitio: tiene su propia tabla de estructuras, su perfil del terreno y su cálculo. Comparte los parámetros del proyecto; puede llevar otro conductor.</p>
       <div class="grid grid-2"><label class="field-group"><span class="field-label">Nombre</span><input class="input" id="tr-n" value="Red ${k}"></label>
       <label class="field-group"><span class="field-label">Prefijo de las estructuras</span><input class="input" id="tr-p" value="R${k}-"></label></div>
-      <label class="field-group"><span class="field-label">Conductor</span><select class="select" id="tr-c">${conductorOpts('')}</select></label>`,
+      <label class="field-group"><span class="field-label">Conductor</span><select class="select" id="tr-c">${conductorOpts('')}</select></label>
+      <p class="small muted">Empieza con un solo circuito (el principal del tramo abierto). Después puede agregarle más en «Circuitos en los postes».</p>`,
     '<button class="btn" data-x>Cancelar</button><button class="btn btn-primary" data-ok>Crear y empezar a ubicar</button>');
     $('[data-x]', m.root).onclick = m.cerrar;
     $('[data-ok]', m.root).onclick = () => {
       const nombre = $('#tr-n', m.root).value.trim() || `Red ${k}`;
       const prefijo = $('#tr-p', m.root).value.trim(), conductor = conductorDe($('#tr-c', m.root).value);
-      m.cerrar(); crearTramo({ nombre, prefijo, conductor, deriva: null });
+      const circ = circDe(S.proyecto); circ.circuitos = []; if (conductor) circ.conductor = conductor;
+      m.cerrar(); crearTramo({ nombre, prefijo, circ, deriva: null });
       toast(`«${nombre}» creada. Toque el mapa para ubicar sus estructuras (＋ Nueva está activa) o regístrelas en el formulario.`, 'success');
     };
   }
@@ -497,38 +515,92 @@ export function instalarGeo(C) {
       <label class="field-group"><span class="field-label">En la estructura</span><select class="select" id="dv-a"></select></label>
       <label class="field-group"><span class="field-label">Nombre de la derivación</span><input class="input" id="dv-n" value="Derivación ${k}"></label>
       <label class="field-group"><span class="field-label">Prefijo de sus estructuras</span><input class="input" id="dv-p" value="D${k}-"></label></div>
-      <label class="field-group"><span class="field-label">Conductor</span><select class="select" id="dv-c">${conductorOpts('')}</select></label>`,
+      <div id="dv-circ"></div>`,
     '<button class="btn" data-x>Cancelar</button><button class="btn btn-primary" data-ok>Crear y empezar a ubicar</button>');
+    // ¿qué circuitos se derivan? (en una línea con varios circuitos no siempre se van todos)
+    let presentes = [];
+    const pintarCirc = () => {
+      const t = tramoPorId(S, $('#dv-t', m.root).value), j = +$('#dv-a', m.root).value;
+      presentes = esAT(S) ? [] : circuitosEn(t, j);
+      const caja = $('#dv-circ', m.root);
+      if (presentes.length < 2) { caja.innerHTML = presentes.length ? `<p class="small muted">Se deriva ${h(presentes[0].nombre)} (${fmtKv(presentes[0].kv)} kV) y sigue también por la línea.</p>` : ''; return; }
+      caja.innerHTML = `<div class="field-label" style="margin-top:6px">¿Qué circuitos se derivan aquí?</div>
+        <div class="table-wrap"><table class="dv-circ"><thead><tr><th>Se deriva</th><th>Circuito</th><th>En la línea de origen</th></tr></thead><tbody>
+        ${presentes.map((c, q) => `<tr><td><input type="checkbox" data-dq="${q}" ${q === 0 ? 'checked' : ''} aria-label="Derivar ${h(c.nombre)}"></td>
+          <td><b>${h(c.nombre)}</b><div class="small muted">${fmtKv(c.kv)} kV · ${c.fases}φ · ${h(c.conductor?.nombre || '')}</div></td>
+          <td><select class="select" data-sq="${q}" ${q === 0 ? '' : 'disabled'}><option value="sigue">Sigue también derecho</option><option value="sale">Deja la línea aquí</option></select></td></tr>`).join('')}
+        </tbody></table></div>
+        <p class="small muted" style="margin:4px 0 0">Los que no se derivan siguen derecho por la línea. Para que dos circuitos se deriven en sitios distintos, cree una derivación en cada estructura.</p>`;
+      $$('[data-dq]', caja).forEach((ch) => ch.onchange = () => { $(`[data-sq="${ch.dataset.dq}"]`, caja).disabled = !ch.checked; });
+    };
     const llenar = () => {
       const t = tramoPorId(S, $('#dv-t', m.root).value);
       $('#dv-a', m.root).innerHTML = (t.apoyos || []).map((a, j) => `<option value="${j}" ${t.id === tIni && j === iIni ? 'selected' : ''}>${h(a.nombre)}${a.compartida ? ' (arranque)' : ''}</option>`).join('');
+      pintarCirc();
     };
-    $('#dv-t', m.root).onchange = llenar; llenar();
+    $('#dv-t', m.root).onchange = llenar; $('#dv-a', m.root).onchange = pintarCirc; llenar();
     $('[data-x]', m.root).onclick = m.cerrar;
     $('[data-ok]', m.root).onclick = () => {
       const padre = tramoPorId(S, $('#dv-t', m.root).value), src = padre.apoyos[+$('#dv-a', m.root).value];
       if (!src) return;
       if (!src.id) src.id = nuevoId();
       const nombre = $('#dv-n', m.root).value.trim() || `Derivación ${k}`;
-      const prefijo = $('#dv-p', m.root).value.trim(), conductor = conductorDe($('#dv-c', m.root).value); // antes de cerrar el modal
+      const prefijo = $('#dv-p', m.root).value.trim(); // antes de cerrar el modal
+      // circuitos elegidos (con uno solo se deriva ese y sigue)
+      const elegidos = presentes.length < 2 ? presentes.map((c) => ({ ...c, sale: false }))
+        : presentes.map((c, q) => ({ ...c, deriva: $(`[data-dq="${q}"]`, m.root).checked, sale: $(`[data-sq="${q}"]`, m.root).value === 'sale' })).filter((c) => c.deriva);
+      if (presentes.length >= 2 && !elegidos.length) return toast('Marque al menos un circuito que se derive.', 'warn');
       const primero = { ...C.clon(src), id: nuevoId(), tipo: 'R', bloqueado: true, compartida: { tramo: padre.id, nombre: padre.nombre } };
       delete primero.pos_original;
       m.cerrar();
-      crearTramo({ nombre, prefijo, conductor, deriva: { tramo: padre.id, apoyo: src.id } }, primero);
-      toast(`«${nombre}» sale de ${src.nombre}. Toque el mapa para ubicar sus estructuras (＋ Nueva está activa).`, 'success');
+      const avisos = presentes.length ? ajustarOrigen(padre, src, elegidos.filter((c) => c.sale)) : [];
+      const circ = esAT(S) ? circTramo(S, padre) : circDerivacion(elegidos.length ? elegidos : presentes.slice(0, 1));
+      if (esAT(S)) circ.circuitos = [];
+      crearTramo({ nombre, prefijo, circ: C.clon(circ), deriva: { tramo: padre.id, apoyo: src.id } }, primero);
+      toast(`«${nombre}» sale de ${src.nombre}${elegidos.length && presentes.length > 1 ? ` con ${elegidos.map((c) => c.nombre).join(' y ')}` : ''}. Toque el mapa para ubicar sus estructuras (＋ Nueva está activa).`, 'success');
+      avisos.forEach((a) => toast(a, 'warn'));
     };
+  }
+  /** Circuitos de la derivación: el primero elegido es su principal; los demás, adicionales en todo el tramo. */
+  function circDerivacion(lista) {
+    const [p0, ...resto] = lista;
+    return { conductor: C.clon(p0.conductor), criterios: { tension_kv: p0.kv, n_fases: p0.fases, amarre_bajo_cima_m: p0.bajo, nombre_circuito_principal: p0.nombre },
+      circuitos: resto.map((c) => ({ ...(c.x ? C.clon(c.x) : {}), nombre: c.nombre, tension_kv: c.kv, n_fases: c.fases, conductor: C.clon(c.conductor), bajo_cima_m: c.bajo,
+        desde: '', hasta: '', activo: true, peso_herrajes_kgf: c.x?.peso_herrajes_kgf ?? 40, long_cadena_aisladores_m: c.x?.long_cadena_aisladores_m ?? 0 })) };
+  }
+  /** En la línea de origen, los circuitos que «dejan la línea» terminan en la estructura de la derivación. */
+  function ajustarOrigen(padre, src, salen) {
+    if (!salen.length) return [];
+    const activo = padre.id === S.tramoId;
+    const c = activo ? circDe(S.proyecto) : C.clon(circTramo(S, padre));
+    const avisos = [];
+    for (const x of salen.filter((y) => y.i >= 0)) c.circuitos[x.i].hasta = src.nombre;
+    if (salen.some((y) => y.i === -1)) {
+      // el principal recorre todo el tramo: lo reemplaza un circuito que también vaya por toda la línea y siga
+      const k = c.circuitos.findIndex((x, q) => x.activo !== false && !x.desde && !x.hasta && !salen.some((y) => y.i === q));
+      if (k < 0) avisos.push(`${c.criterios.nombre_circuito_principal || 'El circuito principal'} sigue por «${padre.nombre}»: no hay otro circuito en toda la línea que lo reemplace después de ${src.nombre}.`);
+      else {
+        const nuevo = c.circuitos[k], viejo = c.criterios;
+        c.circuitos[k] = { ...C.clon(nuevo), nombre: viejo.nombre_circuito_principal || 'Circuito 1', tension_kv: viejo.tension_kv, n_fases: viejo.n_fases,
+          conductor: C.clon(c.conductor), bajo_cima_m: viejo.amarre_bajo_cima_m ?? 0.7, desde: '', hasta: src.nombre };
+        c.conductor = C.clon(nuevo.conductor);
+        c.criterios = { tension_kv: nuevo.tension_kv, n_fases: nuevo.n_fases, amarre_bajo_cima_m: nuevo.bajo_cima_m, nombre_circuito_principal: nuevo.nombre };
+        avisos.push(`En «${padre.nombre}», ${nuevo.nombre} pasa a ser el circuito principal (va por toda la línea) y ${viejo.nombre_circuito_principal || 'Circuito 1'} termina en ${src.nombre}.`);
+      }
+    }
+    if (activo) { S.proyecto.conductor = c.conductor; Object.assign(S.proyecto.criterios, c.criterios); S.proyecto.circuitos = c.circuitos; }
+    else padre.circ = c;
+    return avisos;
   }
   function editarTramo() {
     const t = tramoActivo(S);
     const m = modal(`Tramo «${t.nombre}»`, `<div class="grid grid-2"><label class="field-group"><span class="field-label">Nombre</span><input class="input" id="te-n" value="${h(t.nombre)}"></label>
       <label class="field-group"><span class="field-label">Prefijo de las estructuras nuevas</span><input class="input" id="te-p" value="${h(t.prefijo || '')}"></label></div>
-      <label class="field-group"><span class="field-label">Conductor</span><select class="select" id="te-c">${conductorOpts(t.conductor?.nombre || '')}</select></label>
-      <p class="small muted">Los demás parámetros (hipótesis, distancias, criterios) son los del proyecto y se cambian en Parámetros.</p>`,
+      <p class="small muted">Circuitos de este tramo: ${h(resumenCirc(circDe(S.proyecto)))}. Se cambian en la tarjeta «Circuitos en los postes» (cada tramo tiene los suyos). Las hipótesis y criterios son los del proyecto.</p>`,
     '<button class="btn" data-x>Cancelar</button><button class="btn btn-primary" data-ok>Guardar</button>');
     $('[data-x]', m.root).onclick = m.cerrar;
     $('[data-ok]', m.root).onclick = () => {
       t.nombre = $('#te-n', m.root).value.trim() || t.nombre; t.prefijo = $('#te-p', m.root).value.trim();
-      t.conductor = conductorDe($('#te-c', m.root).value);
       S.tramos.forEach((x) => { if (x.deriva?.tramo === t.id && x.apoyos?.[0]?.compartida) x.apoyos[0].compartida.nombre = t.nombre; });
       m.cerrar(); C.marcarCambio(); C.ir('datos', true); toast('Tramo actualizado.', 'success');
     };
@@ -544,7 +616,7 @@ export function instalarGeo(C) {
     for (const x of hijos) { x.deriva = null; const a0 = x.apoyos?.[0]; if (a0) { delete a0.compartida; a0.bloqueado = false; } }
     S.tramos = S.tramos.filter((x) => x.id !== t.id);
     // se abre el primero que queda, sin volcar el tramo quitado
-    const sig = S.tramos[0]; S.tramoId = sig.id;
+    const sig = S.tramos[0], csig = circTramo(S, sig); S.tramoId = sig.id; ponerCirc(S, csig);
     S.apoyos = sig.apoyos || []; S.terreno = sig.terreno || []; S.meta.terreno = sig.terrenoMeta ?? null; S.resultado = sig.resultado || null;
     S.desactualizado = !!sig.desactualizado; S.calculado = sig.calculado || null; S.hist = sig.hist || { pila: [], futuro: [] }; S.sel = -1; S.pagina = sig.pagina || 0;
     C.marcarCambio(); C.ir('datos', true); toast(`Tramo «${t.nombre}» quitado.`, 'success');
