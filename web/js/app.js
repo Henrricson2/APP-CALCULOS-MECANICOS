@@ -1,11 +1,11 @@
 // App Cálculos Mecánicos MT — interfaz PWA (PC, web y celular).
 import { detectarMotor } from './motor.js?v=22';
 import { dibujarPerfil, paginas, paginasEscala, perfilInteractivo, abscisaK, COLORES_CIRCUITOS } from './perfil.js?v=18';
-import { instalarGeo } from './geo-ui.js?v=40';
+import { instalarGeo } from './geo-ui.js?v=41';
 import { generarKML3D } from './earth3d.js?v=3';
 import { generarDXF, generarBibliotecaDXF } from './cad.js?v=3';
 import { visorProyecto } from './visor3d.js?v=2';
-import { cargarCatalogo, geometriaGuardaEH } from './estructuras-eh.js?v=7';
+import { cargarCatalogo, geometriaGuardaEH } from './estructuras-eh.js?v=8';
 import { esAT, nivelAT, aplicarAT, aplicarMT, etiquetaTipo, tarjetasParametrosAT, enlazarParametrosAT, tarjetasResumenAT, tabsAT, tablaAT } from './at-ui.js?v=3';
 import { circTramo, iniciarTramos, tramoActivo, hayRed, activar, volcar, serializarTramos, cargarTramos, totalEstructuras, payloadRed, resumenRed, colorTramo, sincronizar } from './tramos.js?v=2';
 import { dibujoPoste, abrirAsistenteCircuito, enlazarCircuitosPoste } from './circuitos-ui.js?v=2';
@@ -218,7 +218,7 @@ async function calcularRed({ irA } = {}) {
 
 async function calcular({ irA } = {}) {
   if (hayRed(S)) return calcularRed({ irA });
-  if (S.proyecto.guarda?.activo) await completarGeometriaEH();
+  await completarGeometriaEH();   // postes de cada estructura (sencilla, H), guarda y fase alta
   if (S.apoyos.length < 2) { toast('Ingrese o importe al menos 2 apoyos.', 'warn'); ir('datos'); return; }
   const btn = $('#btn-calcular'); btn.classList.add('loading');
   try {
@@ -263,7 +263,7 @@ async function importarExcel(archivo) {
 }
 
 async function exportar(fmt) {
-  if (S.proyecto.guarda?.activo) await completarGeometriaEH();
+  await completarGeometriaEH();   // postes de cada estructura (sencilla, H), guarda y fase alta
   const red = hayRed(S) && S.exportarAlcance !== 'tramo';
   if (!red && S.apoyos.length < 2) return toast('No hay datos para exportar.', 'warn');
   try {
@@ -650,11 +650,12 @@ function enlazarGuardaMT(vc) {
 }
 /** Completa en cada estructura los datos de la lámina EH que usa el cálculo (guarda y fase más alta). */
 async function completarGeometriaEH() {
-  const faltan = todasLasEstructuras().filter((a) => a.estructura_id && a.guarda_eh === undefined);
-  if (!faltan.length) return;
+  const faltan = todasLasEstructuras().filter((a) => a.estructura_id && (a.guarda_eh === undefined || a.n_postes === undefined || a.funcion_eh === undefined));
+  if (!faltan.length) return 0;
   try {
     const cat = await cargarCatalogo(); const por = Object.fromEntries((cat.estructuras || []).map((e) => [e.id, e]));
     faltan.forEach((a) => { const e = por[a.estructura_id]; if (e) Object.assign(a, geometriaGuardaEH(e)); });
+    return faltan.length;
   } catch (e) { console.warn('Catálogo EH:', e.message); }
 }
 

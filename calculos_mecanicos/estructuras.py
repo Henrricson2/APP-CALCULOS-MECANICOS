@@ -139,6 +139,7 @@ def _contexto(res, estructuras):
         alt_ppal.append(h0 if h0 > 0 or not L0 else altura_amarre_desde_poste(L0, crit))
     aportes = [aporte(crit.nombre_circuito_principal or "Circuito 1", res, cond, crit.n_fases, 0, alt_ppal,
                       crit.peso_herrajes_kgf)]
+    aportes[0]["dh"] = [desnivel_doble_terminal(e) for e in estructuras]   # retención con dos terminales
     for c in getattr(res, "circuitos", None) or []:
         aportes.append(aporte(c.nombre, c.res, c.circuito.conductor, int(c.circuito.n_fases), c.i0,
                               c.alturas, float(c.circuito.peso_herrajes_kgf or 0)))
@@ -146,7 +147,26 @@ def _contexto(res, estructuras):
     if gd:   # cable de guarda (media tensión): se suma como un aporte más, a su altura
         alt_g = [hg - float(ap["altura"][i]) + alt_ppal[i] for i, hg in enumerate(gd["alturas"])]
         aportes.append(aporte("Cable de guarda", gd["res"], gd["res"].proyecto.conductor, int(gd["n"]), 0, alt_g, gd["herrajes"]))
-    return {"hk": hk, "q": q, "aportes": aportes, "n_ap": n_ap}
+    dobles = [bool((e or {}).get("estructura2")) for e in estructuras]
+    return {"hk": hk, "q": q, "aportes": aportes, "n_ap": n_ap, "dobles": dobles}
+
+
+def n_postes(e: dict | None) -> int:
+    """Postes de la estructura: 1 (sencilla), 2 (en H) o 3 (triple), según la lámina EH."""
+    try:
+        return max(int(float((e or {}).get("n_postes") or 1)), 1)
+    except (TypeError, ValueError):
+        return 1
+
+
+def desnivel_doble_terminal(e: dict | None) -> float:
+    """Retención armada con DOS estructuras terminales (una por cada lado): diferencia de altura entre el
+    amarre del lado de salida y el de llegada (bajo_cima de la 1.ª − bajo_cima de la 2.ª), en m."""
+    e = e or {}
+    if not e.get("estructura2"):
+        return 0.0
+    b1, b2 = _f(e.get("bajo_cima_m")), _f(e.get("bajo_cima2_m"))
+    return 0.0 if b1 is None or b2 is None else b1 - b2
 
 
 def _cargas_en(ctx, i, alfa, nombre_apoyo):
@@ -172,14 +192,22 @@ def _cargas_en(ctx, i, alfa, nombre_apoyo):
         der = A["r"].catenarias[k] if k < A["n"] else None
         g = (der.b if der else xl[k]) - (izq.b if izq else xl[k])
         Vc = nf_c * A["cond"].peso_kgf_m * max(g, 0)
-        R_tot += R; Fv_tot += Fv; MF += F * h_c; V_cond += Vc; herr += A["herrajes"]
+        M_c = F * h_c
+        dh = A["dh"][i] if i < len(A.get("dh") or []) else 0.0
+        if dh and 0 < k < A["n"]:
+            # dos terminales: cada lado amarrado a su altura → momento de los tiros con su propio brazo
+            h1, h2 = h_c, h_c + dh
+            MR = nf_c * math.sqrt(max((H1 * h1) ** 2 + (H2 * h2) ** 2 - 2 * H1 * h1 * H2 * h2 * math.cos(math.radians(alfa)), 0.0))
+            M_c = MR + Fv * (h1 + h2) / 2
+        R_tot += R; Fv_tot += Fv; MF += M_c; V_cond += Vc
+        herr += A["herrajes"] * (2 if A is ctx["aportes"][0] and ctx["dobles"][i] else 1)   # dos terminales: dos juegos
         presentes.append(A["nombre"])
         cargas.append({"Apoyo": nombre_apoyo, "Circuito": A["nombre"], "Conductor": A["cond"].nombre,
                        "Fases": nf_c, "Función": "Terminal" if terminal else ("Retención" if A["r"].datos.apoyos["retencion"][k] else "Suspensión"),
                        "Altura amarre (m)": round(h_c, 2), f"H izq. {hk} (kgf)": round(H1, 1),
                        f"H der. {hk} (kgf)": round(H2, 1), "Tiro (kgf)": round(R, 1),
                        "Viento conductores (kgf)": round(Fv, 1), "Fuerza horizontal (kgf)": round(F, 1),
-                       "Momento en la base (kgf·m)": round(F * h_c, 1), "Peso conductores (kgf)": round(Vc, 1)})
+                       "Momento en la base (kgf·m)": round(M_c, 1), "Peso conductores (kgf)": round(Vc, 1)})
     return {"R": R_tot, "Fv": Fv_tot, "M": MF, "V": V_cond, "herr": herr, "circuitos": presentes}, cargas
 
 
@@ -237,8 +265,10 @@ def verificar_estructuras(res, estructuras: list[dict], deflexiones=None):
                            "Momento en la base (kgf·m)": round(float(ex.get("M") or 0), 1),
                            "Peso conductores (kgf)": round(float(ex.get("V") or 0), 1)})
         h_am = float(ap["altura"][i]) if float(ap["altura"][i]) > 0 else None
+        npo = n_postes(e)
+        nom_e = " + ".join(str(x) for x in (e.get("estructura"), e.get("estructura2")) if x)
         fila = {"Apoyo": ap["nombre"][i], "Tipo": "Retención" if ap["retencion"][i] else "Suspensión",
-                "Estructura EH": e.get("estructura") or "",
+                "Estructura EH": nom_e, "Postes": npo,
                 "Deflexión (°)": round(alfa, 2),
                 "Poste L (m)": L, "Carga rotura (kgf)": rot,
                 "Peso poste (kg)": None if peso is None else round(peso, 0),
@@ -255,15 +285,16 @@ def verificar_estructuras(res, estructuras: list[dict], deflexiones=None):
             hl = L - emp
             bc = _f(e.get("bajo_cima_m"))
             h_am = h_am if h_am is not None else hl - (crit.amarre_bajo_cima_m if bc is None else bc)
-            Fp = q * crit.poste_diametro_medio_m * hl
+            Fp = q * crit.poste_diametro_medio_m * hl * npo        # viento sobre cada poste
             h_ref = max(hl - 0.20, 0.1)
             momento = MF + Fp * hl / 2
-            Feq = momento / h_ref
+            Feq = momento / h_ref                                  # carga total de la estructura
             fila.update({"Empotramiento (m)": round(emp, 2), "Altura libre (m)": round(hl, 2),
                          "Altura amarre (m)": round(h_am, 2), "Viento poste (kgf)": round(Fp, 1),
                          "Carga equivalente cima (kgf)": round(Feq, 1)})
             if rot:
-                trab = rot / crit.fs_poste
+                # estructura en H (2 postes) o triple: los postes comparten la carga
+                trab = npo * rot / crit.fs_poste
                 fila["Carga de trabajo (kgf)"] = round(trab, 1)
                 fila["Utilización poste (%)"] = round(100 * Feq / trab, 1)
         # templetes
@@ -288,8 +319,10 @@ def verificar_estructuras(res, estructuras: list[dict], deflexiones=None):
                 if rot_c:
                     fila["Utilización templete (%)"] = round(100 * T / (rot_c / crit.fs_templete), 1)
         # carga vertical
-        V = (peso or 0) + V_cond + herr + V_t
+        V = (peso or 0) * npo + V_cond + herr + V_t
         fila["Carga vertical (kgf)"] = round(V, 1) if (peso is not None or V_t) else None
+        if npo > 1 and fila["Carga vertical (kgf)"] is not None:
+            fila["Carga vertical por poste (kgf)"] = round(V / npo, 1)
         # estado
         up, ut = fila["Utilización poste (%)"], fila["Utilización templete (%)"]
         if tps:
@@ -307,7 +340,7 @@ def verificar_estructuras(res, estructuras: list[dict], deflexiones=None):
             sin_poste.append(str(fila["Apoyo"]))
         elif up > 100:
             estado = "REQUIERE TEMPLETE"; req += 1
-            adv.append(f"Estructura {fila['Apoyo']}: el poste trabaja al {up:.0f} % "
+            adv.append(f"Estructura {fila['Apoyo']}: {'los ' + str(npo) + ' postes trabajan' if npo > 1 else 'el poste trabaja'} al {up:.0f} % "
                        f"({fila['Carga equivalente cima (kgf)']:.0f} kgf vs {fila['Carga de trabajo (kgf)']:.0f} kgf "
                        f"de trabajo). Agregue templete o use un poste de mayor carga de rotura.")
         else:
@@ -320,11 +353,14 @@ def verificar_estructuras(res, estructuras: list[dict], deflexiones=None):
     if sin_poste and len(sin_poste) < n_ap:
         adv.append(f"{len(sin_poste)} estructura(s) sin poste o sin carga de rotura: no se verificó su "
                    f"flexión ({', '.join(sin_poste[:8])}{'…' if len(sin_poste) > 8 else ''}).")
-    resumen = {"Postes que requieren templete": req, "Templetes insuficientes": insuf}
+    resumen = {"Postes que requieren templete": req, "Templetes insuficientes": insuf,
+               "Postes (unidades)": int(sum(n_postes(e) for e in estructuras if _f((e or {}).get("poste_altura"))))}
     df = pd.DataFrame(filas)
     if "Estructura EH" in df.columns and not df["Estructura EH"].astype(bool).any():
         df = df.drop(columns=["Estructura EH"])
-    primero = ["Apoyo", "Tipo"] + (["Estructura EH"] if "Estructura EH" in df.columns else []) + ["Estado"] + (["Circuitos"] if multi else []) + [ "Poste L (m)", "Carga rotura (kgf)", "Utilización poste (%)", "Templetes",
+    if "Postes" in df.columns and (df["Postes"] == 1).all():
+        df = df.drop(columns=["Postes"])
+    primero = ["Apoyo", "Tipo"] + (["Estructura EH"] if "Estructura EH" in df.columns else []) + ["Estado"] + (["Circuitos"] if multi else []) + (["Postes"] if "Postes" in df.columns else []) + ["Poste L (m)", "Carga rotura (kgf)", "Utilización poste (%)", "Templetes",
                "Cable templete", "Tensión por templete (kgf)", "Utilización templete (%)", "Carga vertical (kgf)",
                "Peso poste (kg)", "Peso estimado", "Altura amarre (m)"]
     df = df[primero + [c for c in df.columns if c not in primero]]

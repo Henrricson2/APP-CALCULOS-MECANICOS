@@ -931,3 +931,27 @@ def test_red_cada_tramo_con_sus_circuitos():
     assert t2["resumen"]["Conductor"].startswith("4/0 ACSR PENGUIN") and not t2.get("circuitos")
     postes = _filas(t1["postes"])
     assert "Circuito 34,5 kV" in postes[1]["Circuitos"] and "Circuito 34,5 kV" not in postes[2]["Circuitos"]
+
+
+def test_estructura_en_h_y_retencion_con_dos_terminales():
+    from calculos_mecanicos import motor
+    base = [{"nombre": "E1", "x": 0, "y": 1000.0, "poste_altura": 12, "poste_rotura": 1050, "tipo": "R"},
+            {"nombre": "E2", "x": 120, "y": 1002.0, "poste_altura": 12, "poste_rotura": 750, "tipo": "S"},
+            {"nombre": "E3", "x": 230, "y": 1000.0, "poste_altura": 12, "poste_rotura": 1050, "tipo": "R"}]
+    def calc(cambio):
+        ap = [dict(a) for a in base]; ap[1].update(cambio)
+        r = motor.calcular({"proyecto": {}, "apoyos": ap})
+        assert r["ok"], r
+        return r, _filas(r["postes"])[1]
+    _, sola = calc({"deflexion": 0})
+    # estructura en H: dos postes comparten la carga (el doble de capacidad) y dos pesos propios
+    r_h, h2 = calc({"n_postes": 2, "estructura": "EH-PH201 N2"})
+    assert h2["Postes"] == 2 and h2["Carga de trabajo (kgf)"] == pytest.approx(2 * 750 / 2.5)
+    assert h2["Utilización poste (%)"] < sola["Utilización poste (%)"]
+    assert r_h["resumen"]["Postes (unidades)"] == 4
+    # retención con dos terminales a distinta altura: corta la sección y la salida se amarra 0,5 m más arriba
+    r2, t2 = calc({"estructura": "EH-550 N2", "bajo_cima_m": 1.2, "estructura2": "EH-550 N2", "bajo_cima2_m": 0.7})
+    assert t2["Estructura EH"] == "EH-550 N2 + EH-550 N2" and t2["Tipo"] == "Retención"
+    assert len(r2["secciones"]["filas"]) == 2
+    v1, v2 = r2["perfil"]["vanos"][0], r2["perfil"]["vanos"][1]
+    assert v2["y"][0] == pytest.approx(v1["y"][-1] + 0.5, abs=0.01)

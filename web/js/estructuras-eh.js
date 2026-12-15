@@ -16,7 +16,9 @@ export function geometriaGuardaEH(e) {
   const gs = (g.guarda || []).map((p) => +p[1]);
   const fs = (g.fases || []).map((p) => +p[1]);
   return { guarda_eh: !!(e?.guarda || gs.length), guarda_cima_m: gs.length ? +(-Math.min(...gs)).toFixed(3) : null,
-    fase_alta_cima_m: fs.length ? +Math.min(...fs).toFixed(3) : null, n_guardas_eh: gs.length || 0 };
+    fase_alta_cima_m: fs.length ? +Math.min(...fs).toFixed(3) : null, n_guardas_eh: gs.length || 0,
+    // postes que lleva la estructura según la lámina (1 sencilla, 2 en H, 3 triple) y su función
+    n_postes: Math.max((g.postes || []).length, 1), funcion_eh: e?.funcion || null };
 }
 export const buscarPorId = (id) => (CAT?.estructuras || []).find((e) => e.id === id) || null;
 
@@ -49,17 +51,17 @@ function coincide(e, q) {
   return norm(q).split(/\s+/).filter(Boolean).every((p) => (p === 'h' ? e.poste === 'H' : (txt.includes(p) || cod.includes(compacto(p)))));
 }
 
-export function abrirSelector(C, i, { onElegir }) {
+export function abrirSelector(C, i, { onElegir, funcion = '', titulo = '' }) {
   const { S, $, $$, h, modal } = C;
   const cat = CAT?.estructuras || [];
   const ap = S.apoyos[i];
   const sug = sugerencia(S.apoyos, i);
   const kv = +S.proyecto?.criterios?.tension_kv;
   const nivelProy = kv > 20 ? '34.5 kV' : kv > 1 ? '13.2 kV' : 'BT';
-  const st = { q: '', nivel: nivelProy, funcion: '', poste: '', guarda: S.proyecto?.guarda?.activo ? 'Con cable de guarda' : '', todas: false };
+  const st = { q: '', nivel: nivelProy, funcion, poste: '', guarda: S.proyecto?.guarda?.activo ? 'Con cable de guarda' : '', todas: false };
   const FUN = ['Alineamiento', 'Suspensión', 'Retención', 'Terminal', 'Ángulo', 'Derivación', 'Subestación tipo poste', 'Equipo de maniobra'];
   const chips = (k, opciones, todasTxt) => `<div class="eh-chips" data-f="${k}"><button class="chip ${!st[k] ? 'on' : ''}" data-v="">${todasTxt}</button>${opciones.map((o) => `<button class="chip ${st[k] === o ? 'on' : ''}" data-v="${h(o)}">${h(o)}</button>`).join('')}</div>`;
-  const m = modal(`Estructura · ${ap.nombre}`, `
+  const m = modal(titulo || `Estructura · ${ap.nombre}`, `
     <div class="eh-sel">
       <div class="eh-sug ${sug.funcion ? '' : 'muted'}">💡 ${h(sug.texto)}${ap.estructura ? ` · Actual: <b>${h(ap.estructura)}</b>` : ''}</div>
       <div id="eh-prev" class="eh-prev" hidden><div class="eh-prev-head"><b id="eh-prev-tit"></b><span class="small muted">Bloque 3D (el mismo de la biblioteca y los planos) · arrastre para girar</span><button class="btn btn-small" id="eh-prev-x">Cerrar 3D</button></div><div id="eh-prev-v" style="height:320px"></div></div>

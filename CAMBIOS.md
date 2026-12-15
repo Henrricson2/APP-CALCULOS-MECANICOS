@@ -1,5 +1,20 @@
 # Cambios
 
+## Versión 3.9.0 (2026-12-15)
+
+- **Estructuras de uno, dos o tres postes.** Al elegir la estructura EH, la app toma de la lámina cuántos postes
+  lleva (sencilla, en H o triple). En la tabla aparece «×2» y la rotura «2 × 750».
+  - La verificación usa los N postes: carga de trabajo = N × la del poste, viento sobre los N postes, peso de
+    los N postes y carga vertical por poste.
+  - El resumen cuenta los postes en unidades.
+  - Los proyectos anteriores se completan solos al abrirlos o calcular.
+- **Retención con dos estructuras terminales.** En una estructura terminal aparece «＋ 2.ª terminal»; se elige la
+  otra terminal (el buscador ya filtra «Terminal»).
+  - La estructura pasa a retención (corta la sección de tendido) y cada lado se amarra a la altura de su
+    terminal: la llegada en la primera y la salida en la segunda.
+  - En el poste, el momento de los tiros usa el brazo de cada lado y se suman dos juegos de herrajes.
+  - La tabla de postes muestra «EH-550 N2 + EH-552 N2».
+
 ## Versión 3.8.0 (2026-12-15)
 
 - **Cada tramo de la red tiene sus propios circuitos.** En una línea con varios circuitos, al crear una

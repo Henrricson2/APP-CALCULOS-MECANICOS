@@ -86,10 +86,18 @@ def calcular_plantillado(datos: DatosLinea, proyecto: Proyecto) -> ResultadoPlan
     kp, kf = cfg.hipotesis_plantillado, cfg.hipotesis_arrancamiento
     adv: list[str] = list(datos.advertencias)
 
+    # retención armada con dos estructuras terminales: corta la sección y cada lado se amarra a su altura
+    from .estructuras import desnivel_doble_terminal
+    ests = getattr(datos, "estructuras", None) or [None] * len(datos.apoyos)
+    dh = np.array([desnivel_doble_terminal(e) for e in ests], dtype=float)
+    for i, e in enumerate(ests):
+        if (e or {}).get("estructura2") and not datos.apoyos.at[i, "retencion"]:
+            datos.apoyos.at[i, "retencion"] = True
     ap = datos.apoyos.copy()
     ap["y_amarre"] = ap["y"] + ap["altura"]
     x = ap["x"].to_numpy()
     ya = ap["y_amarre"].to_numpy()
+    ys = ya + dh             # amarre del lado de salida (= llegada, salvo dos terminales a distinta altura)
     n = len(ap) - 1
     a = np.diff(x)
 
@@ -115,12 +123,12 @@ def calcular_plantillado(datos: DatosLinea, proyecto: Proyecto) -> ResultadoPlan
         sec = secciones[seccion_de_vano[i]]
         try:
             if cfg.modo_flecha == "cambio_estado":
-                c = catenaria_por_parametro(x[i], ya[i], x[i + 1], ya[i + 1], sec.estado.parametro(kp))
-                cf = catenaria_por_parametro(x[i], ya[i], x[i + 1], ya[i + 1], sec.estado.parametro(kf))
+                c = catenaria_por_parametro(x[i], ys[i], x[i + 1], ya[i + 1], sec.estado.parametro(kp))
+                cf = catenaria_por_parametro(x[i], ys[i], x[i + 1], ya[i + 1], sec.estado.parametro(kf))
             else:
                 if datos.flechas_excel is None:
                     raise ErrorCalculo("Modo 'excel' sin columna Flecha válida en el archivo.")
-                c = catenaria_por_flecha(x[i], ya[i], x[i + 1], ya[i + 1], datos.flechas_excel[i])
+                c = catenaria_por_flecha(x[i], ys[i], x[i + 1], ya[i + 1], datos.flechas_excel[i])
                 cf = c
         except ErrorCalculo as e:
             raise ErrorCalculo(f"Vano {i + 1} ({ap.nombre[i]}→{ap.nombre[i + 1]}): {e}") from e
