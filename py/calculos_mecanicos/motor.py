@@ -259,6 +259,12 @@ def resolver_red(payload: dict) -> list[dict]:
         pr = dict(base)
         if t.get("conductor"):
             pr["conductor"] = t["conductor"]
+        c = t.get("circ")
+        if c:   # circuitos propios del tramo: su principal (tensión, fases, altura, conductor) y sus adicionales
+            if c.get("conductor"):
+                pr["conductor"] = c["conductor"]
+            pr["criterios"] = {**(base.get("criterios") or {}), **{k: v for k, v in (c.get("criterios") or {}).items() if v is not None}}
+            pr["circuitos"] = c.get("circuitos") or []
         aps = [dict(a) for a in (t.get("apoyos") or [])]
         for i, ex in (externas or {}).items():
             if 0 <= i < len(aps):

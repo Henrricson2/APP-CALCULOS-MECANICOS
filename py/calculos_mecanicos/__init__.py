@@ -1,2 +1,2 @@
 """Cálculos mecánicos y plantillado de catenarias para líneas de media tensión."""
-__version__ = "3.7.2"
+__version__ = "3.8.0"
