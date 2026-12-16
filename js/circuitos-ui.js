@@ -1,6 +1,6 @@
 // Varios circuitos (y varios niveles de tensión) en los mismos postes: dibujo del poste con sus
 // crucetas y asistente para agregar o editar un circuito paso a paso, con vista previa.
-import { COLORES_CIRCUITOS } from './perfil.js?v=18';
+import { COLORES_CIRCUITOS } from './perfil.js?v=19';
 
 const COL_PPAL = '#1f6fb2';
 export const TENSIONES = [13.2, 13.8, 34.5, 44];

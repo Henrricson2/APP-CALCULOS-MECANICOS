@@ -299,9 +299,11 @@ export function dibujarPerfil(contenedor, perfil, inicio, fin, opciones = {}) {
     zona.addEventListener('mouseleave', () => guia.setAttribute('visibility', 'hidden'));
     zona.addEventListener('click', (ev) => { const x = mover(ev); if (x != null) opciones.onColocar(x, cotaTer(x)); });
   }
+  if (opciones.onMoverApoyo) moverSobrePerfil(contenedor, perfil, { x0, x1, kx, sx, sy, M, H, xDer, fs, ter, inicio }, opciones);
   const tip = contenedor.querySelector('.tip');
   const svg = contenedor.querySelector('svg');
   const mostrarTip = (ev) => {
+    if (svg.dataset.mov) return; // arrastrando un poste
     const el = ev.target.closest('.svg-hit'); if (!el) return;
     const html = el.dataset.apoyo != null ? opciones.tipApoyo?.(+el.dataset.apoyo) : opciones.tipVano?.(+el.dataset.vano);
     if (!html) return;
@@ -317,6 +319,88 @@ export function dibujarPerfil(contenedor, perfil, inicio, fin, opciones = {}) {
   svg.addEventListener('click', mostrarTip);
   svg.addEventListener('mouseleave', () => { tip.hidden = true; });
   contenedor.addEventListener('scroll', () => { tip.hidden = true; });
+}
+
+/**
+ * Modo «mover poste»: se toma una estructura del perfil y se arrastra a lo largo de la línea,
+ * entre sus dos vecinas. Mientras se arrastra se ve la abscisa, la cota del terreno, los vanos
+ * que resultan y una vista previa del conductor; al soltar se llama onMoverApoyo(i, dx, z).
+ * bloqueoMover(i) -> texto si esa estructura no se puede mover aquí.
+ */
+function moverSobrePerfil(contenedor, perfil, g, op) {
+  const { x0, x1, kx, sx, sy, M, H, xDer, fs, ter } = g;
+  const svg = contenedor.querySelector('svg'); if (!svg) return;
+  const AP = perfil.apoyos, NS = 'http://www.w3.org/2000/svg';
+  svg.classList.add('modo-mover');
+  const cotaTer = (x) => (ter ? interp(ter.x, ter.y, x) : interp(AP.map((a) => a.x), AP.map((a) => a.yt ?? a.ya), x));
+  const aSvg = (ev) => { const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); };
+  const capa = document.createElementNS(NS, 'g'); capa.setAttribute('pointer-events', 'none'); capa.setAttribute('visibility', 'hidden');
+  capa.innerHTML = `<line class="mv-guia" y1="${M.t}" y2="${H - M.b}" stroke="#e07b00" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <polyline class="mv-c1" fill="none" stroke="#e07b00" stroke-width="2" stroke-dasharray="7 4"/><polyline class="mv-c2" fill="none" stroke="#e07b00" stroke-width="2" stroke-dasharray="7 4"/>
+    <line class="mv-poste" stroke="#e07b00" stroke-width="3"/><circle class="mv-pto" r="6" fill="#fff" stroke="#e07b00" stroke-width="2.5"/>
+    <rect class="mv-caja" rx="4" fill="#17324d" opacity="0.94"/><text class="mv-t1" font-size="${fs}" fill="#fff" font-weight="700"></text><text class="mv-t2" font-size="${fs - 1}" fill="#ffd9a8"></text>`;
+  svg.appendChild(capa);
+  const el = (c) => capa.querySelector(c);
+  // catenaria aproximada (parábola) con la flecha relativa del vano original: solo vista previa
+  const curva = (xa, ya, xb, yb, fRel) => {
+    const L = xb - xa, f = fRel * L * L, out = [];
+    for (let k = 0; k <= 16; k++) { const t = k / 16, x = xa + t * L; out.push(`${sx(x)},${sy(ya + (yb - ya) * t - 4 * f * t * (1 - t))}`); }
+    return out.join(' ');
+  };
+  const fRelVano = (j) => { const v = perfil.vanos[j]; return v && v.a > 0 ? (v.f || 0) / (v.a * v.a) : 0; };
+  let arr = null;
+  const cerca = (ev) => {
+    const q = aSvg(ev); let mejor = -1, dmin = 18;
+    AP.forEach((a, i) => { if (a.x < x0 - 1e-6 || a.x > x1 + 1e-6) return; const d = Math.hypot(sx(a.x) - q.x, (sy(a.ya) - q.y) * 0.35); if (d < dmin) { dmin = d; mejor = i; } });
+    return mejor;
+  };
+  const pintar = (x) => {
+    const { i } = arr, a = AP[i], pa = AP[i - 1], pb = AP[i + 1];
+    const z = cotaTer(x), ya = z + arr.hSobre, px = sx(x);
+    el('.mv-guia').setAttribute('x1', px); el('.mv-guia').setAttribute('x2', px);
+    el('.mv-poste').setAttribute('x1', px); el('.mv-poste').setAttribute('x2', px); el('.mv-poste').setAttribute('y1', sy(z)); el('.mv-poste').setAttribute('y2', sy(ya));
+    el('.mv-pto').setAttribute('cx', px); el('.mv-pto').setAttribute('cy', sy(ya));
+    el('.mv-c1').setAttribute('points', curva(pa.x, pa.ya, x, ya, arr.f1));
+    el('.mv-c2').setAttribute('points', curva(x, ya, pb.x, pb.ya, arr.f2));
+    const dx = x - a.x;
+    const t1 = `${a.nombre} → ${abscisaK(x - AP[0].x)} · cota ${z.toFixed(1)} m`;
+    const t2 = `${dx >= 0 ? '+' : ''}${dx.toFixed(1)} m · vanos ${(x - pa.x).toFixed(1)} / ${(pb.x - x).toFixed(1)} m`;
+    el('.mv-t1').textContent = t1; el('.mv-t2').textContent = t2;
+    const ancho = Math.max(t1.length, t2.length) * fs * 0.58 + 14, izq = px + ancho + 14 > xDer;
+    const tx = izq ? px - ancho - 10 : px + 10, ty = Math.max(M.t + 2, sy(ya) - 2 * fs - 30);
+    Object.entries({ x: tx, y: ty, width: ancho, height: 2 * fs + 14 }).forEach(([k, v]) => el('.mv-caja').setAttribute(k, v));
+    el('.mv-t1').setAttribute('x', tx + 7); el('.mv-t1').setAttribute('y', ty + fs + 3);
+    el('.mv-t2').setAttribute('x', tx + 7); el('.mv-t2').setAttribute('y', ty + 2 * fs + 7);
+    capa.setAttribute('visibility', 'visible');
+  };
+  svg.addEventListener('pointermove', (ev) => {
+    if (!arr) { svg.style.cursor = cerca(ev) >= 0 ? 'grab' : ''; return; }
+    ev.stopPropagation();
+    const q = aSvg(ev); let x = x0 + (q.x - M.l) / kx;
+    x = Math.max(arr.min, Math.min(arr.max, x)); arr.x = x; arr.movido = arr.movido || Math.abs(sx(x) - sx(AP[arr.i].x)) > 2;
+    pintar(x);
+  });
+  svg.addEventListener('pointerdown', (ev) => {
+    if (ev.button !== 0 && ev.pointerType === 'mouse') return;
+    const i = cerca(ev); if (i < 0) return;
+    ev.stopPropagation(); ev.preventDefault();
+    const motivo = i === 0 || i === AP.length - 1 ? `${AP[i].nombre} es ${i === 0 ? 'el inicio' : 'el final'} de la línea: muévala en Estructuras y mapa.` : op.bloqueoMover?.(i);
+    if (motivo) { op.avisar?.(motivo); return; }
+    const a = AP[i], pa = AP[i - 1], pb = AP[i + 1];
+    const hSobre = a.ya - (a.yt ?? cotaTer(a.x));
+    arr = { i, x: a.x, hSobre, min: pa.x + 3, max: pb.x - 3, f1: fRelVano(i - 1), f2: fRelVano(i), movido: false };
+    svg.setPointerCapture(ev.pointerId); svg.style.cursor = 'grabbing'; svg.dataset.mov = '1';
+    const tp = contenedor.querySelector('.tip'); if (tp) tp.hidden = true;
+    pintar(a.x);
+  });
+  const soltar = (ev) => {
+    if (!arr) return; ev.stopPropagation();
+    const { i, x, movido } = arr; arr = null; svg.style.cursor = ''; delete svg.dataset.mov;
+    try { svg.releasePointerCapture(ev.pointerId); } catch { /* ya liberado */ }
+    if (!movido || ev.type === 'pointercancel') { capa.setAttribute('visibility', 'hidden'); return; }
+    op.onMoverApoyo(i, x - AP[i].x, cotaTer(x));
+  };
+  svg.addEventListener('pointerup', soltar); svg.addEventListener('pointercancel', soltar);
 }
 
 /**

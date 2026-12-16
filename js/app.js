@@ -1,7 +1,7 @@
 // App Cálculos Mecánicos MT — interfaz PWA (PC, web y celular).
 import { detectarMotor } from './motor.js?v=22';
-import { dibujarPerfil, paginas, paginasEscala, perfilInteractivo, abscisaK, COLORES_CIRCUITOS } from './perfil.js?v=18';
-import { instalarGeo } from './geo-ui.js?v=41';
+import { dibujarPerfil, paginas, paginasEscala, perfilInteractivo, abscisaK, COLORES_CIRCUITOS } from './perfil.js?v=19';
+import { instalarGeo } from './geo-ui.js?v=42';
 import { generarKML3D } from './earth3d.js?v=3';
 import { generarDXF, generarBibliotecaDXF } from './cad.js?v=3';
 import { visorProyecto } from './visor3d.js?v=2';
@@ -465,14 +465,35 @@ function sinResultado() {
 }
 // ---- colocar postes sobre el perfil (Resumen y Perfil)
 function botonColocar() {
-  return `<button class="btn btn-small ${S.colocando ? 'btn-primary' : 'btn-soft'}" id="btn-colocar" title="Toque el perfil entre dos estructuras para agregar un poste en ese punto">${S.colocando ? '✓ Terminar de agregar' : '＋ Agregar poste en el perfil'}</button>`;
+  return botonMover() + `<button class="btn btn-small ${S.colocando ? 'btn-primary' : 'btn-soft'}" id="btn-colocar" title="Toque el perfil entre dos estructuras para agregar un poste en ese punto">${S.colocando ? '✓ Terminar de agregar' : '＋ Agregar poste en el perfil'}</button>`;
+}
+function botonMover() {
+  return `<button class="btn btn-small ${S.moviendo ? 'btn-primary' : 'btn-soft'}" id="btn-mover" title="Arrastre una estructura del perfil hacia atrás o adelante y vea cómo queda">${S.moviendo ? '✓ Terminar de mover' : '↔ Mover poste en el perfil'}</button>`;
 }
 function avisoColocar() {
+  if (S.moviendo) return '<ul class="adv-list" style="margin:0 0 10px"><li class="info">ⓘ <span><b>Mover postes:</b> tome una estructura del perfil (el cursor cambia a una mano) y <b>arrástrela</b> hacia atrás o adelante, a lo largo de la línea. Mientras arrastra ve la abscisa, la cota del terreno, los dos vanos y una vista previa del conductor (naranja); al soltar se recalcula y queda el perfil real. Toma la cota del terreno del perfil. No se mueven el inicio, el final, los vértices con deflexión ni los postes compartidos con una derivación. Ctrl+Z deshace.</span></li></ul>';
   return S.colocando ? '<ul class="adv-list" style="margin:0 0 10px"><li class="info">ⓘ <span><b>Agregar postes:</b> mueva el cursor sobre el perfil (la guía roja muestra la abscisa y la cota del terreno) y <b>haga clic</b> entre dos estructuras para colocar un poste ahí. Puede agregar varios seguidos (queda de suspensión, con el poste de su vecino; ajústelo en Estructuras y mapa). Ctrl+Z deshace.</span></li></ul>' : '';
 }
 function enlazarColocar(vc) {
   const b = $('#btn-colocar', vc); if (!b) return;
-  b.onclick = () => { S.colocando = !S.colocando; ir(S.vista, true); };
+  b.onclick = () => { S.colocando = !S.colocando; if (S.colocando) S.moviendo = false; ir(S.vista, true); };
+  const m = $('#btn-mover', vc);
+  if (m) m.onclick = () => { S.moviendo = !S.moviendo; if (S.moviendo) S.colocando = false; ir(S.vista, true); };
+}
+// opciones del perfil según el modo (agregar o mover postes)
+function modoPerfil() {
+  if (S.colocando) return { onColocar: colocarEnPerfil };
+  if (S.moviendo) return { onMoverApoyo: moverEnPerfil, bloqueoMover: (i) => GEO.bloqueoMoverPerfil(i), avisar: (t) => toast(t, 'warn') };
+  return {};
+}
+async function moverEnPerfil(i, dx, z) {
+  const ap = S.resultado?.perfil?.apoyos; if (!ap) return;
+  if (ap.length !== S.apoyos.length) { toast('Recalcule antes de mover postes (la tabla cambió).', 'warn'); return ir(S.vista, true); }
+  try {
+    const p = await GEO.moverEnPerfil(i, dx, z);
+    toast(`${p.nombre} se corrió ${dx >= 0 ? '+' : ''}${nf(dx, 1)} m (${abscisaK(ap[i].x + dx - ap[0].x)}, cota ${(+z).toFixed(1)} m). Recalculando…`, 'success');
+    await calcular({ irA: S.vista });
+  } catch (e) { toast(e.message, 'warn'); ir(S.vista, true); }
 }
 async function colocarEnPerfil(x, z) {
   const ap = S.resultado?.perfil?.apoyos; if (!ap) return;
@@ -499,11 +520,15 @@ const ACCIONES = {
   ejemplo: () => cargarEjemplo(),
   'ir-datos': () => ir('datos'),
   'ir-perfil': () => ir('perfil'),
+  'mover-poste': () => {   // Resumen: activa el modo «mover» y lleva al perfil
+    S.moviendo = !S.moviendo; if (S.moviendo) S.colocando = false; ir(S.vista, true);
+    if (S.moviendo) setTimeout(() => $('#perfil-mini')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+  },
   'ir-adv': () => ir('advertencias'),
   'ir-param': () => ir('parametros'),
   'at-ajustar': () => ajustarAlturasAT(),
   'agregar-poste': () => {   // Resumen: activa el modo y lleva al perfil
-    S.colocando = !S.colocando; ir(S.vista, true);
+    S.colocando = !S.colocando; if (S.colocando) S.moviendo = false; ir(S.vista, true);
     if (S.colocando) setTimeout(() => $('#perfil-mini')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
   },
   plantilla: async () => { try { cargando('Generando plantilla…'); await asegurarMotor(); const { blob, nombre } = await S.motor.plantilla(); cargando(''); descargar(blob, nombre); } catch (e) { cargando(''); toast(e.message, 'error'); } },
@@ -715,7 +740,7 @@ const VISTAS = {
     const nNo = s['Vanos que no cumplen distancia'], nAr = s['Apoyos con arrancamiento'];
     const claveTotal = Object.keys(s).find((k) => k.startsWith('Conductor total'));
     return `${avisoDesactualizado()}<div class="page-head"><div><h1>${h(S.proyecto.nombre)}${hayRed(S) ? ` <span class="small muted">· ${h(tramoActivo(S).nombre)}</span>` : ''}</h1><p>${h(s['Conductor'])} · modo <b>${h(s['Modo de flecha'])}</b> · ${s['Secciones de tendido']} sección(es) de tendido</p></div>
-      <div class="actions">${r.at ? '<button class="btn btn-primary" data-act="at-ajustar" title="Sube patas y cuerpos de torre donde no se cumple la distancia al terreno">⇧ Ajustar alturas de torres</button>' : ''}<button class="btn ${S.colocando ? 'btn-primary' : ''}" data-act="agregar-poste" title="Agregar postes tocando el perfil de abajo, entre dos estructuras">${S.colocando ? '✓ Terminar de agregar' : '＋ Agregar poste'}</button><button class="btn" data-act="ir-perfil">⌒ Ver perfil</button><button class="btn btn-navy" data-act="xlsx">⇩ Excel</button><button class="btn btn-navy" data-act="pdf">⇩ PDF</button><button class="btn btn-navy" data-act="dxf">⇩ DXF</button></div></div>
+      <div class="actions">${r.at ? '<button class="btn btn-primary" data-act="at-ajustar" title="Sube patas y cuerpos de torre donde no se cumple la distancia al terreno">⇧ Ajustar alturas de torres</button>' : ''}<button class="btn ${S.colocando ? 'btn-primary' : ''}" data-act="agregar-poste" title="Agregar postes tocando el perfil de abajo, entre dos estructuras">${S.colocando ? '✓ Terminar de agregar' : '＋ Agregar poste'}</button><button class="btn ${S.moviendo ? 'btn-primary' : ''}" data-act="mover-poste" title="Arrastrar postes sobre el perfil de abajo y ver cómo queda">${S.moviendo ? '✓ Terminar de mover' : '↔ Mover poste'}</button><button class="btn" data-act="ir-perfil">⌒ Ver perfil</button><button class="btn btn-navy" data-act="xlsx">⇩ Excel</button><button class="btn btn-navy" data-act="pdf">⇩ PDF</button><button class="btn btn-navy" data-act="dxf">⇩ DXF</button></div></div>
     ${tarjetaRed()}<div class="grid grid-4">
       <div class="card stat"><span class="stat-label">Apoyos / vanos</span><span class="stat-value">${s['Número de apoyos']} / ${s['Número de vanos']}</span><span class="stat-note">${s['Secciones de tendido']} secciones de tendido</span></div>
       <div class="card stat"><span class="stat-label">Longitud horizontal</span><span class="stat-value">${nf(s['Longitud horizontal (m)'], 1)}<small>m</small></span><span class="stat-note">Conductor por fase: ${nf(s['Longitud de conductor por fase (m)'], 1)} m</span></div>
@@ -955,7 +980,7 @@ const ENLACES = {
       S.zoomResumen = S.zoomResumen || {};
       const info = $('#zm-info', vc);
       const ctl = perfilInteractivo(mini, S.resultado.perfil, {
-        tipApoyo, tipVano, pasoY: S.proyecto.salida?.intervalo_cotas_m ?? 5, ...(S.colocando ? { onColocar: colocarEnPerfil } : {}),
+        tipApoyo, tipVano, pasoY: S.proyecto.salida?.intervalo_cotas_m ?? 5, ...modoPerfil(),
         onVentana: (v, X0, X1) => { info.textContent = v ? `Mostrando ${abscisaK(v[0] - X0)} – ${abscisaK(v[1] - X0)} de ${abscisaK(X1 - X0)} (${nf(v[1] - v[0], 0)} m)` : `Toda la línea · ${abscisaK(X1 - X0)}`; },
       }, S.zoomResumen);
       $('#zm-mas', vc).onclick = ctl.acercar; $('#zm-menos', vc).onclick = ctl.alejar; $('#zm-todo', vc).onclick = ctl.todo;
@@ -1045,7 +1070,7 @@ const ENLACES = {
     const pintar = () => {
       const [a, b] = S.pagina === -1 ? [0, perfil.vanos.length] : pags[S.pagina];
       const escala = S.pagina === -1 || !(exV > 0) ? {} : { exV, kx };
-      dibujarPerfil(cont, perfil, a, b, { tipApoyo, tipVano, pasoY: S.proyecto.salida?.intervalo_cotas_m ?? 5, ...escala, ...(S.colocando ? { onColocar: colocarEnPerfil } : {}) });
+      dibujarPerfil(cont, perfil, a, b, { tipApoyo, tipVano, pasoY: S.proyecto.salida?.intervalo_cotas_m ?? 5, ...escala, ...modoPerfil() });
       $('#pag-sel', vc).value = String(S.pagina);
     };
     $('#pag-ant', vc).onclick = () => { S.pagina = S.pagina <= 0 ? pags.length - 1 : S.pagina - 1; pintar(); };

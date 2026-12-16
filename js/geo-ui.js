@@ -1468,6 +1468,38 @@ export function instalarGeo(C) {
     }, 'colocar en el perfil');
     return nuevo;
   }
+  // ¿Se puede mover la estructura i a lo largo de la línea (desde el perfil)? -> motivo o null
+  function bloqueoMoverPerfil(i) {
+    const p = S.apoyos[i]; if (!p) return 'Recalcule: la tabla cambió.';
+    if (i === 0 || i === S.apoyos.length - 1) return `${p.nombre} es ${i === 0 ? 'el inicio' : 'el final'} de la línea: muévala en Estructuras y mapa.`;
+    if (p.compartida) return `${p.nombre} es el poste compartido con «${p.compartida.nombre}»: se mueve en ese tramo.`;
+    if (p.id && hayRed(S) && derivacionesDe(S, S.tramoId, p.id).length) return `De ${p.nombre} sale una derivación: muévala en Estructuras y mapa para no desconectar el ramal.`;
+    if (p.bloqueado) return `${p.nombre} tiene las coordenadas bloqueadas (🔒). Desbloquéela en Estructuras y mapa para moverla.`;
+    const d = deflexion(S.apoyos, i);
+    if (d != null && d > 1) return `${p.nombre} es un vértice (deflexión ${d.toFixed(1)}°): correrla por el perfil cambiaría el trazado. Muévala en Estructuras y mapa.`;
+    return null;
+  }
+  // Corre la estructura i dx metros a lo largo de la línea (hacia atrás o adelante), con la cota z del perfil.
+  async function moverEnPerfil(i, dx, z) {
+    const motivo = bloqueoMoverPerfil(i); if (motivo) throw new Error(motivo);
+    const p = S.apoyos[i], q = dx < 0 ? S.apoyos[i - 1] : S.apoyos[i + 1];
+    const terrenoVigente = S.meta.terreno && S.meta.terreno.firma === firmaTrazado();
+    let cambio;
+    if (p.lat != null && q.lat != null) {
+      const L = vincenty(+p.lat, +p.lon, +q.lat, +q.lon) || 1, t = Math.min(0.98, Math.abs(dx) / L);
+      const u = await ubicar({ lat: +p.lat + t * (q.lat - p.lat), lon: +p.lon + t * (q.lon - p.lon) });
+      cambio = { ...u, z: +(+z).toFixed(2), z_fuente: 'perfil del terreno', orig: { sistema: 'ORIGEN_NACIONAL', u: String(u.E), v: String(u.N), nota: 'movida en el perfil' } };
+    } else {
+      cambio = { x: +(+p.x + dx).toFixed(3), y: +(+z).toFixed(2) };
+    }
+    cambiar(() => {
+      const r = S.apoyos[i];
+      if (!r.pos_original && r.lat != null) r.pos_original = { lat: r.lat, lon: r.lon, E: r.E, N: r.N, z: r.z ?? null, z_fuente: r.z_fuente ?? null };
+      Object.assign(r, cambio);
+      if (terrenoVigente) S.meta.terreno.firma = firmaTrazado(); // sigue sobre el mismo recorrido (vértice recto)
+    }, 'mover en el perfil');
+    return p;
+  }
   async function agregarPoste(pt) {
     try {
       const u = await ubicar(pt); const ult = S.apoyos[S.apoyos.length - 1];
@@ -1532,6 +1564,6 @@ export function instalarGeo(C) {
     vistas: { proyectos: vistaProyectos },
     enlaces: { proyectos: enlazarProyectos },
     vistaEstructuras, enlazarEstructuras,
-    asistente, cambiar, topografia: modalCurvas, elegirTopografia, deshacer, rehacer, guardarServidor, crearProyecto, sincronizarAlIniciar, insertarEnPerfil, editar: editarCampo, eliminar, programarGuardado, hayGeo, rpc, listaSistemas,
+    asistente, cambiar, topografia: modalCurvas, elegirTopografia, deshacer, rehacer, guardarServidor, crearProyecto, sincronizarAlIniciar, insertarEnPerfil, moverEnPerfil, bloqueoMoverPerfil, editar: editarCampo, eliminar, programarGuardado, hayGeo, rpc, listaSistemas,
   };
 }
