@@ -1,5 +1,16 @@
 # Cambios
 
+## Versión 3.10.0 (2026-12-16)
+
+- **Mover postes sobre el perfil (Resumen y Perfil).** Botón «↔ Mover poste»: se toma una estructura del perfil
+  y se arrastra hacia atrás o adelante a lo largo de la línea, entre sus vecinas.
+  - Mientras se arrastra se ven la abscisa nueva, la cota del terreno, los dos vanos resultantes y una vista
+    previa del conductor (naranja).
+  - Al soltar, la estructura toma la nueva posición y la cota del perfil, y se recalcula; queda el perfil real.
+    Ctrl+Z deshace y «↺» en la tabla vuelve a la posición original.
+  - No se mueven así el inicio, el final, los vértices con deflexión mayor de 1°, las estructuras bloqueadas ni
+    los postes compartidos con una derivación (esos se mueven en Estructuras y mapa).
+
 ## Versión 3.9.0 (2026-12-15)
 
 - **Estructuras de uno, dos o tres postes.** Al elegir la estructura EH, la app toma de la lámina cuántos postes
