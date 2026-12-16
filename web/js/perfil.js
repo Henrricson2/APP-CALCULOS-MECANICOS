@@ -51,7 +51,7 @@ function rangoY(perfil, inicio, fin) {
   const x0 = ap[0].x, x1 = ap[ap.length - 1].x, ys = [];
   perfil.vanos.slice(inicio, fin).forEach((v) => { ys.push(...v.y); if (perfil.modo === 'cambio_estado') ys.push(...v.yf); });
   vanosCircuitos(perfil, inicio, fin).forEach(({ v }) => ys.push(...v.y));
-  ap.forEach((a) => { ys.push(a.ya); if (ter) ys.push(a.yt); });
+  ap.forEach((a) => { ys.push(a.ya); if (a.yc != null) ys.push(a.yc); if (ter) ys.push(a.yt); });
   if (perfil.at?.torres) for (let i = inicio; i <= Math.min(fin, perfil.at.torres.length - 1); i++) { const t = perfil.at.torres[i]; ys.push(t.base + t.H + 1); }
   if (ter) {
     ys.push(interp(ter.x, ter.y, x0) + perfil.dmin, interp(ter.x, ter.y, x1));
@@ -131,7 +131,7 @@ export function dibujarPerfil(contenedor, perfil, inicio, fin, opciones = {}) {
   });
   const vc = vanosCircuitos(perfil, inicio, inicio + vanos.length);
   vc.forEach(({ v }) => v.x.forEach((x, j) => { if (dentro(x)) ys.push(v.y[j]); }));
-  apVis.forEach((a) => { ys.push(a.ya); if (ter) ys.push(a.yt); });
+  apVis.forEach((a) => { ys.push(a.ya); if (a.yc != null) ys.push(a.yc); if (ter) ys.push(a.yt); });
   // alta tensión: torres completas y cable de guarda
   const atT = perfil.at?.torres, atG = perfil.at?.guarda || perfil.guarda;
   if (perfil.guarda) vanos.forEach((v, k) => { const g = perfil.guarda[inicio + k]; if (g) ys.push(Math.max(...g.y) + 0.5); });
@@ -183,7 +183,8 @@ export function dibujarPerfil(contenedor, perfil, inicio, fin, opciones = {}) {
   }
   // postes
   ap.forEach((a) => {
-    if (perfil.y_es_terreno) p.push(`<line x1="${sx(a.x)}" x2="${sx(a.x)}" y1="${sy(a.yt)}" y2="${sy(a.ya)}" stroke="${C.poste}" stroke-width="3" stroke-linecap="butt"/>`);
+    // el poste llega hasta su cima (o hasta el amarre más alto de cualquier circuito), no solo al conductor principal
+    if (perfil.y_es_terreno) p.push(`<line x1="${sx(a.x)}" x2="${sx(a.x)}" y1="${sy(a.yt)}" y2="${sy(Math.max(a.ya, a.yc ?? a.ya))}" stroke="${C.poste}" stroke-width="3" stroke-linecap="butt"/>`);
   });
   // conductores
   vanos.forEach((v, k) => {

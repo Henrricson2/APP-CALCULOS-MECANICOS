@@ -222,3 +222,8 @@ buscador, postes y templetes, cálculo, resultados sin advertencias y todas las 
 **Limitaciones conocidas**
 - El DWG necesita AutoCAD u ODA File Converter en el PC; sin ellos, descargue el DXF.
 - Mapa satelital, perfil del terreno automático, visor 3D y versión web necesitan internet.
+
+## 16-12-2026 · Perfil y varios circuitos en el mismo poste
+- **Poste completo en el perfil** (pantalla, PDF y DXF): el poste se dibuja hasta su cima (terreno + altura libre), o hasta el amarre más alto de cualquier circuito o del cable de guarda. Antes llegaba solo al conductor del circuito principal y los circuitos más altos quedaban «flotando» por encima.
+- **Cada circuito con su propia estructura EH en cada poste** (columna «Circ.» de Estructuras y mapa): p. ej. 34,5 kV arriba y 13,8 kV abajo. Las estructuras se apilan de arriba abajo en el orden de Parámetros → Circuitos (menor «bajo la cima» = arriba): la de arriba se monta en la cima y cada una de las siguientes baja hasta que su fase más alta quede a la separación mínima entre circuitos (1,20 m por defecto) del conductor más bajo de la de arriba. El principal también se apila. `montaje_m` (opcional, por estructura) fija el montaje a mano. Sin estructura EH, el circuito usa su distancia configurada como antes.
+- Pruebas: `test_circuitos_con_estructura_propia_apilados`, `test_circuito_sin_estructura_conserva_altura_configurada`.

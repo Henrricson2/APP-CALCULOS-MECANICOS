@@ -955,3 +955,36 @@ def test_estructura_en_h_y_retencion_con_dos_terminales():
     assert len(r2["secciones"]["filas"]) == 2
     v1, v2 = r2["perfil"]["vanos"][0], r2["perfil"]["vanos"][1]
     assert v2["y"][0] == pytest.approx(v1["y"][-1] + 0.5, abs=0.01)
+
+
+# ------------------------------------------- cada circuito con su estructura EH, apiladas en el poste
+def test_circuitos_con_estructura_propia_apilados():
+    """34,5 kV arriba (circuito 2) y 13,2 kV abajo (principal), cada uno con su estructura EH: el de abajo
+    se monta a la separación mínima bajo el de arriba y ningún amarre queda por encima de la cima del poste."""
+    from calculos_mecanicos import motor
+    est34 = {"estructura": "EH-34", "bajo_cima_m": 1.3, "fase_alta_cima_m": 0.2}
+    ap = [{"nombre": f"P{i}", "x": 60 * i, "y": 100.0, "tipo": "R" if i in (0, 4) else "S", "poste_altura": 14,
+           "estructura": "EH-13", "bajo_cima_m": 0.6, "fase_alta_cima_m": 0.1,
+           "circuitos_eh": {"C34": dict(est34)}} for i in range(5)]
+    pl = {"proyecto": {"criterios": {"amarre_bajo_cima_m": 0.7, "separacion_min_circuitos_m": 1.2},
+                       "circuitos": [{"nombre": "C34", "tension_kv": 34.5, "bajo_cima_m": 0.3}]}, "apoyos": ap}
+    r = motor.calcular(pl)
+    assert r["ok"], r
+    libre = 14 - (0.1 * 14 + 0.6)                    # 12.0 m
+    c34 = r["perfil"]["circuitos"][0]
+    ya34 = c34["ya"][0] - 100.0
+    assert abs(ya34 - (libre - 1.3)) < 1e-6           # 34,5 kV montado en la cima: 10.7 m
+    # 13,2 kV: su fase alta a 1.2 m del conductor bajo del 34,5 → montaje = 1.3 + 1.2 − 0.1 = 2.4 → amarre 12 − 3.0
+    ya13 = r["perfil"]["apoyos"][0]["ya"] - 100.0
+    assert abs(ya13 - (libre - 3.0)) < 1e-6
+    # el poste se dibuja hasta la cima (12 m sobre el terreno), por encima de todos los amarres
+    for a in r["perfil"]["apoyos"]:
+        assert abs(a["yc"] - (100.0 + libre)) < 1e-6 and a["yc"] >= a["ya"]
+
+
+def test_circuito_sin_estructura_conserva_altura_configurada():
+    from calculos_mecanicos import motor
+    ap = [{"nombre": f"P{i}", "x": 60 * i, "y": 100.0, "tipo": "R" if i in (0, 4) else "S", "poste_altura": 14} for i in range(5)]
+    r = motor.calcular({"proyecto": {"circuitos": [{"nombre": "C2", "bajo_cima_m": 1.4}]}, "apoyos": ap})
+    assert abs(r["perfil"]["circuitos"][0]["ya"][0] - (100.0 + 12.0 - 1.4)) < 1e-6
+    assert abs(r["perfil"]["apoyos"][0]["ya"] - (100.0 + 12.0 - 0.7)) < 1e-6

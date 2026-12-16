@@ -6,7 +6,7 @@ import { tarjetaCircuitosPoste, enlazarCircuitosPoste } from './circuitos-ui.js?
 import { iniciarTramos, tramoActivo, tramoPorId, hayRed, activar, volcar, sincronizar, colorTramo, derivacionesDe, nuevoIdTramo, circTramo, circDe, ponerCirc } from './tramos.js?v=2';
 import { esAT, nivelAT, opcionesTorre, opcionesPata, torreAT, faseBajaAT, aplicarAT, catalogoAT, abrirSelectorAT, imgTorre, torreAutoJS } from './at-ui.js?v=3';
 import { leerCapa, leerVisibilidad, guardarVisibilidad, borrarVisibilidad } from './capas-kml.js?v=1';
-import { cargarCatalogo, abrirSelector, deflexion, geometriaGuardaEH } from './estructuras-eh.js?v=8';
+import { cargarCatalogo, abrirSelector, deflexion, geometriaGuardaEH } from './estructuras-eh.js?v=9';
 import { rpcLigero } from './geo-ligero.js?v=2';
 import { analizar as analizarCurvas, evaluar as evaluarTopo, sistemasCurvas } from './curvas.js?v=3';
 
@@ -385,9 +385,37 @@ export function instalarGeo(C) {
   }
   // ---- poste: la altura de amarre depende de la altura del poste
   // altura del conductor más bajo: poste − empotramiento − distancia bajo la cima (de la estructura EH si tiene)
+  // Distancia de la cima al conductor más bajo de cada circuito del poste i: cada circuito con SU estructura EH,
+  // apiladas de arriba abajo (mismo criterio que multicircuito.apilar_circuitos en el motor Python)
+  function bajosCircuitos(i) {
+    const c = S.proyecto.criterios, a = S.apoyos[i] || {}, n = S.apoyos.length, ppal = c.nombre_circuito_principal || 'Circuito 1';
+    const noms = S.apoyos.map((x) => String(x.nombre));
+    const pres = [{ nombre: ppal, conf: +(c.amarre_bajo_cima_m ?? 0.7), d: a }];
+    (S.proyecto.circuitos || []).forEach((x) => {
+      if (x.activo === false) return;
+      let i0 = x.desde ? noms.indexOf(String(x.desde)) : 0, i1 = x.hasta ? noms.indexOf(String(x.hasta)) : n - 1;
+      if (i0 < 0 || i1 < 0) return; if (i0 > i1) [i0, i1] = [i1, i0];
+      if (i >= i0 && i <= i1) pres.push({ nombre: x.nombre, conf: +x.bajo_cima_m, d: (a.circuitos_eh || {})[x.nombre] || {} });
+    });
+    const sep = +(c.separacion_min_circuitos_m ?? 1.2), out = {}; let prev = null;
+    pres.map((q, k) => ({ ...q, k })).sort((p1, p2) => p1.conf - p2.conf || p1.k - p2.k).forEach((q) => {
+      const bs = q.d.bajo_cima_m != null && q.d.bajo_cima_m !== '' ? +q.d.bajo_cima_m : null;
+      let b;
+      if (bs == null) b = q.conf;
+      else {
+        const al = q.d.fase_alta_cima_m != null && q.d.fase_alta_cima_m !== '' ? +q.d.fase_alta_cima_m : bs;
+        let mt = q.d.montaje_m != null && q.d.montaje_m !== '' ? +q.d.montaje_m : null;
+        if (mt == null) mt = prev == null ? 0 : Math.max(0, prev + sep - al);
+        b = mt + bs;
+      }
+      out[q.nombre] = b; prev = prev == null ? b : Math.max(prev, b);
+    });
+    return out;
+  }
   function amarreDePoste(L, a = null) {
     const c = S.proyecto.criterios; if (!L) return null;
-    const bajo = a?.bajo_cima_m != null ? +a.bajo_cima_m : (c.amarre_bajo_cima_m ?? 0.7);
+    const i = a ? S.apoyos.indexOf(a) : -1;
+    const bajo = i >= 0 ? bajosCircuitos(i)[c.nombre_circuito_principal || 'Circuito 1'] : (a?.bajo_cima_m != null ? +a.bajo_cima_m : (c.amarre_bajo_cima_m ?? 0.7));
     return +(L - ((c.empotramiento_coef ?? 0.1) * L + (c.empotramiento_base_m ?? 0.6)) - bajo).toFixed(2);
   }
   const posteEtiqueta = (a) => a.poste_altura ? `${a.poste_altura} m${a.poste_rotura ? ` · ${a.poste_rotura} kgf` : ''}` : '';
@@ -690,6 +718,31 @@ export function instalarGeo(C) {
       }, 'estructura EH'),
     });
   }
+  // Estructura EH de un circuito ADICIONAL en el poste i (p. ej. 34,5 kV arriba y 13,8 kV abajo en el mismo poste)
+  async function elegirEstructuraCircuito(i, nombre) {
+    await cargarCatalogo();
+    const cx = (S.proyecto.circuitos || []).find((x) => x.nombre === nombre); if (!cx) return;
+    const noms = S.apoyos.map((x) => String(x.nombre)), n = S.apoyos.length;
+    let i0 = cx.desde ? noms.indexOf(String(cx.desde)) : 0, i1 = cx.hasta ? noms.indexOf(String(cx.hasta)) : n - 1; if (i0 > i1) [i0, i1] = [i1, i0];
+    const d0 = (S.apoyos[i].circuitos_eh || {})[nombre] || {};
+    abrirSelector(C, i, {
+      kv: +cx.tension_kv, actual: d0.estructura || null, actualId: d0.estructura_id || null,
+      titulo: `Estructura de ${nombre} (${fmtKv(cx.tension_kv)} kV) · ${S.apoyos[i].nombre}`,
+      onElegir: (e, todas) => cambiar(() => {
+        const poner = (a) => {
+          a.circuitos_eh = { ...(a.circuitos_eh || {}) };
+          if (!e) { delete a.circuitos_eh[nombre]; return; }
+          const g = geometriaGuardaEH(e);
+          a.circuitos_eh[nombre] = { estructura: e.codigo, estructura_id: e.id, bajo_cima_m: e.geometria ? e.geometria.bajo_cima_m : null,
+            fase_alta_cima_m: g.fase_alta_cima_m, cadena_m: e.cadena_m || 0, montaje_m: d0.montaje_m ?? null };
+        };
+        poner(S.apoyos[i]);
+        let k = 1;
+        if (e && todas) S.apoyos.forEach((a, j) => { if (j !== i && j >= i0 && j <= i1 && !(a.circuitos_eh || {})[nombre]) { poner(a); k++; } });
+        toast(e ? `${nombre}: ${e.codigo} asignada a ${k} estructura(s). Se monta debajo (o encima) del otro circuito según el orden de Parámetros → Circuitos, con ${nf(S.proyecto.criterios.separacion_min_circuitos_m ?? 1.2, 2)} m de separación.` : `${nombre}: estructura quitada.`, 'success');
+      }, `estructura EH de ${nombre}`),
+    });
+  }
   // retención armada con DOS estructuras terminales (una por cada lado del poste)
   async function elegirSegunda(i) {
     await cargarCatalogo();
@@ -796,11 +849,17 @@ export function instalarGeo(C) {
     const circs = (S.proyecto.circuitos || []).filter((c) => c.activo !== false).map((c) => {
       let i0 = c.desde ? nombres.indexOf(String(c.desde)) : 0, i1 = c.hasta ? nombres.indexOf(String(c.hasta)) : n - 1;
       if (i0 > i1) [i0, i1] = [i1, i0];
-      return { nombre: c.nombre, i0, i1 };
+      return { nombre: c.nombre, kv: +c.tension_kv, i0, i1 };
     }).filter((c) => c.i0 >= 0 && c.i1 >= 0);
     const ppal = S.proyecto.criterios.nombre_circuito_principal || 'Circuito 1';
     const AT = esAT(S);
-    const celdaCirc = (i) => { const en = [ppal, ...circs.filter((c) => i >= c.i0 && i <= c.i1).map((c) => c.nombre)]; return `<td class="num small" title="${h(en.join(' · '))}"><span class="badge">${en.length}</span></td>`; };
+    const celdaCirc = (i) => {
+      const a = S.apoyos[i], aqui = circs.filter((c) => i >= c.i0 && i <= c.i1), bj = bajosCircuitos(i);
+      const L = +a.poste_altura || 0, e = L ? (S.proyecto.criterios.empotramiento_coef ?? 0.1) * L + (S.proyecto.criterios.empotramiento_base_m ?? 0.6) : 0;
+      const alt = (nom) => (L && bj[nom] != null ? ` · amarre ${nf(L - e - bj[nom], 2)} m` : '');
+      const btns = aqui.map((c) => { const d = (a.circuitos_eh || {})[c.nombre]; return `<button class="eh-btn ehc ${d?.estructura ? 'con' : ''}" data-a="ehc" data-c="${h(c.nombre)}" title="${h(`${c.nombre} (${fmtKv(c.kv)} kV): ${d?.estructura ? `estructura ${d.estructura}` : `sin estructura EH (se usa ${nf(bj[c.nombre] ?? 0, 2)} m bajo la cima)`}${alt(c.nombre)} · clic para elegir su estructura`)}">${h(fmtKv(c.kv))} kV: ${d?.estructura ? h(String(d.estructura).replace(/^EH[-–\s]*/i, '')) : 'Elegir…'}</button>`; }).join('');
+      return `<td class="small" title="${h([ppal, ...aqui.map((c) => c.nombre)].join(' · '))}"><div class="poste-cel">${btns || `<span class="badge">1</span>`}</div></td>`;
+    };
     const filas = S.apoyos.map((a, i) => {
       const prev = S.apoyos[i - 1];
       const vano = prev && prev.E != null && a.E != null ? nf(Math.hypot(a.E - prev.E, a.N - prev.N), 1) : '—';
@@ -840,6 +899,7 @@ export function instalarGeo(C) {
       if (b.dataset.a === 'eh2') return elegirSegunda(i);
       if (b.dataset.a === 'tpl') return modalTempletes(i);
       if (b.dataset.a === 'eh') return elegirEstructura(i);
+      if (b.dataset.a === 'ehc') return elegirEstructuraCircuito(i, b.dataset.c);
       if (b.dataset.a === 'torre') return elegirTorre(i);
       if (b.dataset.a === 'rest') return restaurarPosicion(i);
       if (b.dataset.a === 'bloq') return cambiar(() => { S.apoyos[i].bloqueado = !S.apoyos[i].bloqueado; }, 'bloqueo');

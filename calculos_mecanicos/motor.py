@@ -136,17 +136,22 @@ def _terreno_por_estructuras(terreno, apoyos):
 
 
 _CAMPOS_ESTRUCTURA = ("poste_altura", "poste_rotura", "poste_peso", "templetes", "estructura", "bajo_cima_m", "cargas_externas",
-                      "guarda_cima_m", "fase_alta_cima_m", "n_postes", "estructura2", "bajo_cima2_m")
+                      "guarda_cima_m", "fase_alta_cima_m", "n_postes", "estructura2", "bajo_cima2_m",
+                      "circuitos_eh", "montaje_m")
 
 
 def _datos_payload(payload: dict, proyecto: Proyecto):
     from .estructuras import _f, altura_amarre_desde_poste
     apoyos, errores, defl = preparar_apoyos(payload.get("apoyos") or [])
     # altura de amarre a partir del poste cuando no se escribió
-    for a in apoyos:
+    from .multicircuito import apilar_circuitos, circuitos_presentes
+    nombres = [str(a.get("nombre")) for a in apoyos]
+    ppal = proyecto.criterios.nombre_circuito_principal or "Circuito 1"
+    for i, a in enumerate(apoyos):
         L = _f(a.get("poste_altura"))
-        if L:  # la altura de amarre depende de la altura del poste (y de la estructura EH, si tiene)
-            a["altura"] = round(altura_amarre_desde_poste(L, proyecto.criterios, _f(a.get("bajo_cima_m"))), 3)
+        if L:  # la altura de amarre depende de la altura del poste y de la estructura EH (apilada con los demás circuitos)
+            bajo = apilar_circuitos(a, circuitos_presentes(i, nombres, proyecto), proyecto.criterios).get(ppal)
+            a["altura"] = round(altura_amarre_desde_poste(L, proyecto.criterios, bajo), 3)
     terreno = _terreno_por_estructuras(payload.get("terreno"), apoyos)
     d = construir_datos(apoyos, terreno, None, proyecto.criterios, payload.get("origen", "web"))
     d.errores = errores + d.errores
@@ -371,10 +376,12 @@ def _salida(proyecto, datos, res) -> dict:
     defl = getattr(datos, "deflexiones", None)
     if defl and any(v is not None for v in defl) and len(defl) == len(ap):
         ap.insert(ap.columns.get_loc("Tipo") + 1, "Deflexión (°)", defl)
+    from .estructuras import cotas_tope_postes
+    topes = cotas_tope_postes(res)
     apoyos_geo = [{"nombre": r["Apoyo"], "x": _limpio(r["X (m)"]), "ya": _limpio(r["Cota amarre (m)"]),
-                   "yt": _limpio(r["Cota Y (m)"]), "tipo": r["Tipo"],
-                   "arranc": r["Arrancamiento"] == "SÍ", "abscisa": _limpio(r["Abscisa (m)"])}
-                  for _, r in ap.iterrows()]
+                   "yt": _limpio(r["Cota Y (m)"]), "yc": _limpio(topes[j]) if topes[j] is not None else None,
+                   "tipo": r["Tipo"], "arranc": r["Arrancamiento"] == "SÍ", "abscisa": _limpio(r["Abscisa (m)"])}
+                  for j, (_, r) in enumerate(ap.iterrows())]
     if getattr(datos, "geo", None):
         for g, (la, lo) in zip(apoyos_geo, datos.geo):
             g["lat"], g["lon"] = la, lo

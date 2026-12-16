@@ -188,11 +188,15 @@ def dibujar_perfil(ax, res: ResultadoPlantillado, inicio: int, fin: int, escala=
         if fila.get("Cumple distancia") == "NO":
             ax.plot(fila["X dist. mín."], c.y(fila["X dist. mín."]), "x", color="red", ms=9, mew=2)
 
+    from .estructuras import cotas_tope_postes
+    topes = cotas_tope_postes(res)
     for j in range(inicio, fin + 1):
         r = ap.iloc[j]
         xs, ya, yt = r["X (m)"], r["Cota amarre (m)"], r["Cota Y (m)"]
         if tiene_terreno and res.datos.y_es_terreno:
-            ax.plot([xs, xs], [yt, ya], color="#333", lw=2.5, solid_capstyle="butt")
+            ytop = topes[j] if topes[j] is not None else ya   # el poste llega hasta su cima
+            ax.plot([xs, xs], [yt, ytop], color="#333", lw=2.5, solid_capstyle="butt")
+            ys_all.append(ytop)
         mark = "s" if r["Tipo"] == "Retención" else "o"
         ax.plot(xs, ya, mark, color="#c0392b", ms=6, zorder=5)
         txt = f"{r['Apoyo']}" + (" ▲" if r["Arrancamiento"] == "SÍ" else "")
@@ -627,10 +631,12 @@ def _dxf_tramo(d, res: ResultadoPlantillado, tope: float | None, tramo: str | No
                 (float(pri.x1) + h, Y(pri.y1) - 1.5 * h), h * 0.8, "TEXTOS_CIRCUITOS", centrado=False)
 
     # apoyos, postes, textos, abscisas
-    for _, r in ap.iterrows():
+    from .estructuras import cotas_tope_postes
+    topes = cotas_tope_postes(res)
+    for j, (_, r) in enumerate(ap.iterrows()):
         xs, ya, yt = r["X (m)"], r["Cota amarre (m)"], r["Cota Y (m)"]
         if res.datos.y_es_terreno:
-            d.linea(P(xs, yt), P(xs, ya), "POSTES")
+            d.linea(P(xs, yt), P(xs, topes[j] if topes[j] is not None else ya), "POSTES")
         d.circulo(P(xs, ya), 0.3, "APOYOS")
         d.texto(str(r["Apoyo"]), (xs, Y(ya) + 1.5 * h), h, "TEXTOS_APOYOS")
         ab = xs - x0

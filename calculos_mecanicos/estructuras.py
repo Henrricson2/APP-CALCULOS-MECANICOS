@@ -105,6 +105,39 @@ def altura_amarre_desde_poste(L: float, crit, bajo_cima: float | None = None) ->
     return L - empotramiento(L, crit) - (crit.amarre_bajo_cima_m if bajo_cima is None else bajo_cima)
 
 
+def cotas_tope_postes(res) -> list[float | None]:
+    """Cota del extremo superior de cada poste para DIBUJARLO en el perfil.
+
+    Es la mayor entre la cima del poste (terreno + altura libre, si se conoce la altura del poste),
+    el amarre del circuito principal, el de cada circuito adicional y el del cable de guarda. Así el
+    poste llega hasta su cima y ningún conductor queda «flotando» por encima de él.
+    None si la cota Y no es terreno (Y = amarre: no hay poste que dibujar)."""
+    datos, crit = res.datos, res.proyecto.criterios
+    ap = datos.apoyos
+    if not datos.y_es_terreno:
+        return [None] * len(ap)
+    ests = getattr(datos, "estructuras", None) or []
+    tops = []
+    for i in range(len(ap)):
+        e = (ests[i] if i < len(ests) else None) or {}
+        L = _f(e.get("poste_altura"))
+        cand = [float(ap["y"][i]) + float(ap["altura"][i])]
+        if L:
+            cand.append(float(ap["y"][i]) + L - empotramiento(L, crit))
+        tops.append(max(cand))
+    for c in getattr(res, "circuitos", None) or []:
+        ya = list(c.res.apoyos["Cota amarre (m)"])
+        for k, v in enumerate(ya):
+            if 0 <= c.i0 + k < len(tops):
+                tops[c.i0 + k] = max(tops[c.i0 + k], float(v))
+    gd = getattr(res, "guarda", None)
+    if gd and gd.get("alturas"):
+        for i, hg in enumerate(gd["alturas"]):
+            if i < len(tops) and hg is not None:
+                tops[i] = max(tops[i], float(ap["y"][i]) + float(hg))
+    return tops
+
+
 def _contexto(res, estructuras):
     """Hipótesis de cargas, presión de viento y «aportes» (un aporte por circuito) de la línea."""
     p, crit, cond = res.proyecto, res.proyecto.criterios, res.proyecto.conductor

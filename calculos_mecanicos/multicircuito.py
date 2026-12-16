@@ -59,13 +59,67 @@ def _indice(nombres: list[str], valor: str, defecto: int, circuito: str, campo: 
     raise ErrorCalculo(f"{circuito}: la estructura «{v}» ({campo}) no existe en la línea.")
 
 
-def altura_circuito(i: int, c: Circuito, datos: DatosLinea, crit) -> float:
+def circuitos_presentes(i: int, nombres: list[str], proyecto: Proyecto) -> list[tuple[str, float]]:
+    """Circuitos que pasan por la estructura i: [(nombre, distancia bajo la cima configurada)].
+
+    La distancia configurada (Parámetros → Circuitos) define el ORDEN vertical de los circuitos
+    (el menor va arriba) y es la altura que se usa cuando el circuito no tiene estructura EH en ese poste."""
+    crit = proyecto.criterios
+    out = [(crit.nombre_circuito_principal or "Circuito 1", float(crit.amarre_bajo_cima_m))]
+    n = len(nombres)
+    for c in proyecto.circuitos:
+        if not c.activo:
+            continue
+        try:
+            i0 = _indice(nombres, c.desde, 0, c.nombre, "desde")
+            i1 = _indice(nombres, c.hasta, n - 1, c.nombre, "hasta")
+        except ErrorCalculo:
+            continue
+        if min(i0, i1) <= i <= max(i0, i1):
+            out.append((c.nombre, float(c.bajo_cima_m)))
+    return out
+
+
+def apilar_circuitos(est: dict | None, presentes: list[tuple[str, float]], crit) -> dict[str, float]:
+    """Distancia de la cima del poste al conductor MÁS BAJO de cada circuito en una estructura.
+
+    Cada circuito puede llevar su propia estructura EH en el poste (34,5 kV arriba y 13,8 kV abajo, por
+    ejemplo): el principal en `estructura`/`bajo_cima_m`, los adicionales en `circuitos_eh[nombre]`.
+    Las estructuras se apilan de arriba abajo en el orden configurado: la de arriba se monta en la cima y
+    cada una de las siguientes se baja hasta que su fase más alta quede a `separacion_min_circuitos_m` del
+    conductor más bajo del circuito de arriba. `montaje_m` (opcional) fija a mano a cuántos metros bajo la
+    cima se monta la estructura. Un circuito sin estructura EH usa su distancia configurada (como antes)."""
+    est = est or {}
+    ppal = crit.nombre_circuito_principal or "Circuito 1"
+    sep = float(getattr(crit, "separacion_min_circuitos_m", 0) or 0)
+    ceh = est.get("circuitos_eh") or {}
+    out, prev = {}, None
+    for nombre, b_conf in sorted(presentes, key=lambda t: t[1]):
+        d = est if nombre == ppal else (ceh.get(nombre) or {})
+        bs, al, mt = _f(d.get("bajo_cima_m")), _f(d.get("fase_alta_cima_m")), _f(d.get("montaje_m"))
+        if bs is None:
+            b = float(b_conf)
+        else:
+            al = bs if al is None else al
+            if mt is None:
+                mt = 0.0 if prev is None else max(0.0, prev + sep - al)
+            b = mt + bs
+        out[nombre] = b
+        prev = b if prev is None else max(prev, b)
+    return out
+
+
+def altura_circuito(i: int, c: Circuito, datos: DatosLinea, crit, proyecto: Proyecto | None = None) -> float:
     """Altura de amarre del circuito sobre el terreno en la estructura i (índice global)."""
     from .estructuras import empotramiento
     est = (datos.estructuras or [None] * datos.n_apoyos)[i] or {}
     L = _f(est.get("poste_altura"))
     if L:
-        return L - empotramiento(L, crit) - float(c.bajo_cima_m)
+        bajo = float(c.bajo_cima_m)
+        if proyecto is not None:
+            nombres = [str(n) for n in datos.apoyos["nombre"]]
+            bajo = apilar_circuitos(est, circuitos_presentes(i, nombres, proyecto), crit).get(c.nombre, bajo)
+        return L - empotramiento(L, crit) - bajo
     # sin altura de poste: se baja desde el amarre del circuito principal
     bc = _f(est.get("bajo_cima_m"))
     ppal = float(crit.amarre_bajo_cima_m) if bc is None else bc
@@ -87,7 +141,7 @@ def calcular_circuitos(datos: DatosLinea, proyecto: Proyecto) -> list[ResultadoC
             i0, i1 = i1, i0
         if i1 - i0 < 1:
             raise ErrorCalculo(f"{nom}: el tramo debe tener al menos un vano (desde {nombres[i0]} hasta {nombres[i1]}).")
-        alturas = [altura_circuito(i, c, datos, proyecto.criterios) for i in range(i0, i1 + 1)]
+        alturas = [altura_circuito(i, c, datos, proyecto.criterios, proyecto) for i in range(i0, i1 + 1)]
         bajas = [nombres[i0 + j] for j, h in enumerate(alturas) if h <= 0.5] if datos.y_es_terreno else []
         if bajas:
             raise ErrorCalculo(f"{nom}: el amarre queda a ras del terreno o por debajo en {', '.join(bajas[:5])}. "

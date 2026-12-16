@@ -1,11 +1,11 @@
 // App Cálculos Mecánicos MT — interfaz PWA (PC, web y celular).
 import { detectarMotor } from './motor.js?v=22';
-import { dibujarPerfil, paginas, paginasEscala, perfilInteractivo, abscisaK, COLORES_CIRCUITOS } from './perfil.js?v=18';
-import { instalarGeo } from './geo-ui.js?v=41';
+import { dibujarPerfil, paginas, paginasEscala, perfilInteractivo, abscisaK, COLORES_CIRCUITOS } from './perfil.js?v=19';
+import { instalarGeo } from './geo-ui.js?v=42';
 import { generarKML3D } from './earth3d.js?v=3';
 import { generarDXF, generarBibliotecaDXF } from './cad.js?v=3';
 import { visorProyecto } from './visor3d.js?v=2';
-import { cargarCatalogo, geometriaGuardaEH } from './estructuras-eh.js?v=8';
+import { cargarCatalogo, geometriaGuardaEH } from './estructuras-eh.js?v=9';
 import { esAT, nivelAT, aplicarAT, aplicarMT, etiquetaTipo, tarjetasParametrosAT, enlazarParametrosAT, tarjetasResumenAT, tabsAT, tablaAT } from './at-ui.js?v=3';
 import { circTramo, iniciarTramos, tramoActivo, hayRed, activar, volcar, serializarTramos, cargarTramos, totalEstructuras, payloadRed, resumenRed, colorTramo, sincronizar } from './tramos.js?v=2';
 import { dibujoPoste, abrirAsistenteCircuito, enlazarCircuitosPoste } from './circuitos-ui.js?v=2';

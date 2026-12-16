@@ -51,26 +51,27 @@ function coincide(e, q) {
   return norm(q).split(/\s+/).filter(Boolean).every((p) => (p === 'h' ? e.poste === 'H' : (txt.includes(p) || cod.includes(compacto(p)))));
 }
 
-export function abrirSelector(C, i, { onElegir, funcion = '', titulo = '' }) {
+export function abrirSelector(C, i, { onElegir, funcion = '', titulo = '', kv: kvCirc = null, actual = undefined, actualId = undefined }) {
   const { S, $, $$, h, modal } = C;
   const cat = CAT?.estructuras || [];
   const ap = S.apoyos[i];
   const sug = sugerencia(S.apoyos, i);
-  const kv = +S.proyecto?.criterios?.tension_kv;
+  const kv = +(kvCirc ?? S.proyecto?.criterios?.tension_kv);   // un circuito adicional filtra por SU tensión
+  const act = actual === undefined ? ap.estructura : actual, actId = actualId === undefined ? ap.estructura_id : actualId;
   const nivelProy = kv > 20 ? '34.5 kV' : kv > 1 ? '13.2 kV' : 'BT';
   const st = { q: '', nivel: nivelProy, funcion, poste: '', guarda: S.proyecto?.guarda?.activo ? 'Con cable de guarda' : '', todas: false };
   const FUN = ['Alineamiento', 'Suspensión', 'Retención', 'Terminal', 'Ángulo', 'Derivación', 'Subestación tipo poste', 'Equipo de maniobra'];
   const chips = (k, opciones, todasTxt) => `<div class="eh-chips" data-f="${k}"><button class="chip ${!st[k] ? 'on' : ''}" data-v="">${todasTxt}</button>${opciones.map((o) => `<button class="chip ${st[k] === o ? 'on' : ''}" data-v="${h(o)}">${h(o)}</button>`).join('')}</div>`;
   const m = modal(titulo || `Estructura · ${ap.nombre}`, `
     <div class="eh-sel">
-      <div class="eh-sug ${sug.funcion ? '' : 'muted'}">💡 ${h(sug.texto)}${ap.estructura ? ` · Actual: <b>${h(ap.estructura)}</b>` : ''}</div>
+      <div class="eh-sug ${sug.funcion ? '' : 'muted'}">💡 ${h(sug.texto)}${act ? ` · Actual: <b>${h(act)}</b>` : ''}</div>
       <div id="eh-prev" class="eh-prev" hidden><div class="eh-prev-head"><b id="eh-prev-tit"></b><span class="small muted">Bloque 3D (el mismo de la biblioteca y los planos) · arrastre para girar</span><button class="btn btn-small" id="eh-prev-x">Cerrar 3D</button></div><div id="eh-prev-v" style="height:320px"></div></div>
       <input class="input" id="eh-q" placeholder="Buscar: código o palabras (ej. «RH231», «retención H 4 m», «semibandera guarda»)" autocomplete="off">
       <div id="eh-filtros"></div>
       <div class="small muted" id="eh-cuenta"></div>
       <div class="eh-lista" id="eh-lista"></div>
       <label class="small" style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" id="eh-todas"> Aplicar también a las demás estructuras que aún no tienen estructura asignada</label>
-    </div>`, `${ap.estructura ? '<button class="btn" data-quitar>Quitar estructura</button>' : ''}<button class="btn" data-x>Cerrar</button>`);
+    </div>`, `${act ? '<button class="btn" data-quitar>Quitar estructura</button>' : ''}<button class="btn" data-x>Cerrar</button>`);
   $('.modal', m.root).style.width = 'min(980px, 100%)';
   $('[data-x]', m.root).onclick = m.cerrar;
   const qb = $('[data-quitar]', m.root); if (qb) qb.onclick = () => { m.cerrar(); onElegir(null, false); };
@@ -83,7 +84,7 @@ export function abrirSelector(C, i, { onElegir, funcion = '', titulo = '' }) {
     if (sug.funcion && !st.funcion) lista = [...lista.filter((e) => e.funcion === sug.funcion), ...lista.filter((e) => e.funcion !== sug.funcion)];
     $('#eh-cuenta', m.root).textContent = `${lista.length} estructura(s)${sug.funcion && !st.funcion ? ` · primero las de ${sug.funcion.toLowerCase()}` : ''}`;
     $('#eh-lista', m.root).innerHTML = lista.slice(0, 120).map((e) => `
-      <div class="eh-card ${ap.estructura_id === e.id ? 'sel' : ''}" data-id="${h(e.id)}" tabindex="0">
+      <div class="eh-card ${actId === e.id ? 'sel' : ''}" data-id="${h(e.id)}" tabindex="0">
         ${e.mini ? `<img loading="lazy" src="estructuras_eh/mini/${h(e.id)}.jpg" alt="">` : '<div class="eh-noimg">sin imagen</div>'}
         <div class="eh-info"><b>${h(e.codigo)}</b><div class="small">${h(e.nombre)}</div>
           <div class="eh-tags"><span class="badge">${h(e.nivel)}</span><span class="badge ${e.tipo === 'R' ? 'badge-orange' : 'badge-green'}">${h(e.funcion)}</span>${e.aislamiento ? `<span class="badge">${h(e.aislamiento)}</span>` : ''}${e.poste === 'H' ? '<span class="badge">Poste en H</span>' : ''}${e.circuitos > 1 ? `<span class="badge badge-gold">${e.circuitos} circuitos</span>` : ''}${e.guarda ? '<span class="badge">Cable de guarda</span>' : ''}</div>
