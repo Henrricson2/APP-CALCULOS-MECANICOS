@@ -51,7 +51,7 @@ function rangoY(perfil, inicio, fin) {
   const x0 = ap[0].x, x1 = ap[ap.length - 1].x, ys = [];
   perfil.vanos.slice(inicio, fin).forEach((v) => { ys.push(...v.y); if (perfil.modo === 'cambio_estado') ys.push(...v.yf); });
   vanosCircuitos(perfil, inicio, fin).forEach(({ v }) => ys.push(...v.y));
-  ap.forEach((a) => { ys.push(a.ya); if (ter) ys.push(a.yt); });
+  ap.forEach((a) => { ys.push(a.ya); if (a.yc != null) ys.push(a.yc); if (ter) ys.push(a.yt); });
   if (perfil.at?.torres) for (let i = inicio; i <= Math.min(fin, perfil.at.torres.length - 1); i++) { const t = perfil.at.torres[i]; ys.push(t.base + t.H + 1); }
   if (ter) {
     ys.push(interp(ter.x, ter.y, x0) + perfil.dmin, interp(ter.x, ter.y, x1));
@@ -131,7 +131,7 @@ export function dibujarPerfil(contenedor, perfil, inicio, fin, opciones = {}) {
   });
   const vc = vanosCircuitos(perfil, inicio, inicio + vanos.length);
   vc.forEach(({ v }) => v.x.forEach((x, j) => { if (dentro(x)) ys.push(v.y[j]); }));
-  apVis.forEach((a) => { ys.push(a.ya); if (ter) ys.push(a.yt); });
+  apVis.forEach((a) => { ys.push(a.ya); if (a.yc != null) ys.push(a.yc); if (ter) ys.push(a.yt); });
   // alta tensión: torres completas y cable de guarda
   const atT = perfil.at?.torres, atG = perfil.at?.guarda || perfil.guarda;
   if (perfil.guarda) vanos.forEach((v, k) => { const g = perfil.guarda[inicio + k]; if (g) ys.push(Math.max(...g.y) + 0.5); });
@@ -183,7 +183,8 @@ export function dibujarPerfil(contenedor, perfil, inicio, fin, opciones = {}) {
   }
   // postes
   ap.forEach((a) => {
-    if (perfil.y_es_terreno) p.push(`<line x1="${sx(a.x)}" x2="${sx(a.x)}" y1="${sy(a.yt)}" y2="${sy(a.ya)}" stroke="${C.poste}" stroke-width="3" stroke-linecap="butt"/>`);
+    // el poste llega hasta su cima (o hasta el amarre más alto de cualquier circuito), no solo al conductor principal
+    if (perfil.y_es_terreno) p.push(`<line x1="${sx(a.x)}" x2="${sx(a.x)}" y1="${sy(a.yt)}" y2="${sy(Math.max(a.ya, a.yc ?? a.ya))}" stroke="${C.poste}" stroke-width="3" stroke-linecap="butt"/>`);
   });
   // conductores
   vanos.forEach((v, k) => {
@@ -358,7 +359,7 @@ function moverSobrePerfil(contenedor, perfil, g, op) {
     const { i } = arr, a = AP[i], pa = AP[i - 1], pb = AP[i + 1];
     const z = cotaTer(x), ya = z + arr.hSobre, px = sx(x);
     el('.mv-guia').setAttribute('x1', px); el('.mv-guia').setAttribute('x2', px);
-    el('.mv-poste').setAttribute('x1', px); el('.mv-poste').setAttribute('x2', px); el('.mv-poste').setAttribute('y1', sy(z)); el('.mv-poste').setAttribute('y2', sy(ya));
+    el('.mv-poste').setAttribute('x1', px); el('.mv-poste').setAttribute('x2', px); el('.mv-poste').setAttribute('y1', sy(z)); el('.mv-poste').setAttribute('y2', sy(z + arr.hCima));
     el('.mv-pto').setAttribute('cx', px); el('.mv-pto').setAttribute('cy', sy(ya));
     el('.mv-c1').setAttribute('points', curva(pa.x, pa.ya, x, ya, arr.f1));
     el('.mv-c2').setAttribute('points', curva(x, ya, pb.x, pb.ya, arr.f2));
@@ -387,8 +388,8 @@ function moverSobrePerfil(contenedor, perfil, g, op) {
     const motivo = i === 0 || i === AP.length - 1 ? `${AP[i].nombre} es ${i === 0 ? 'el inicio' : 'el final'} de la línea: muévala en Estructuras y mapa.` : op.bloqueoMover?.(i);
     if (motivo) { op.avisar?.(motivo); return; }
     const a = AP[i], pa = AP[i - 1], pb = AP[i + 1];
-    const hSobre = a.ya - (a.yt ?? cotaTer(a.x));
-    arr = { i, x: a.x, hSobre, min: pa.x + 3, max: pb.x - 3, f1: fRelVano(i - 1), f2: fRelVano(i), movido: false };
+    const yt0 = a.yt ?? cotaTer(a.x), hSobre = a.ya - yt0, hCima = Math.max(a.ya, a.yc ?? a.ya) - yt0;
+    arr = { i, x: a.x, hSobre, hCima, min: pa.x + 3, max: pb.x - 3, f1: fRelVano(i - 1), f2: fRelVano(i), movido: false };
     svg.setPointerCapture(ev.pointerId); svg.style.cursor = 'grabbing'; svg.dataset.mov = '1';
     const tp = contenedor.querySelector('.tip'); if (tp) tp.hidden = true;
     pintar(a.x);

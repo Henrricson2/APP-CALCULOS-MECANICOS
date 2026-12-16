@@ -1,7 +1,7 @@
 // Igual que la app de APUs: network-first para el código propio, cache-first para
 // recursos estáticos y para Python en el navegador (Pyodide, ~40 MB, se descarga una vez).
-const CACHE = 'calculos-mt-v49';
-const APP = ['./', './index.html', './styles.css?v=29', './js/app.bundle.js?v=47', './js/pyworker.js?v=1', './py/motor.json',
+const CACHE = 'calculos-mt-v50';
+const APP = ['./', './index.html', './styles.css?v=29', './js/app.bundle.js?v=48', './js/pyworker.js?v=1', './py/motor.json',
   './manifest.webmanifest', './icon.svg', './icon-192.png', './defaults.json', './ejemplo.json', './clima_huila.json', './estructuras_eh.json'];
 
 self.addEventListener('install', (e) => {
